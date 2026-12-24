@@ -40,6 +40,10 @@ canvas{position:absolute;inset:0;z-index:1;will-change:transform;transform:trans
 .slist{text-align:left;margin:8px 0;max-height:200px;overflow-y:auto}
 .slist li{padding:5px 8px;border-bottom:1px solid rgba(180,100,255,0.1);font-size:12px;list-style:none;display:flex;justify-content:space-between;align-items:center}
 .franc-box{margin-top:12px;padding:11px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);border-radius:12px;text-align:left}
+.flags{display:flex;justify-content:center;gap:12px;margin-top:12px}
+.flag-btn{width:44px;height:30px;border-radius:7px;overflow:hidden;cursor:pointer;padding:0;border:2px solid transparent;background:none;opacity:.5}
+.flag-btn.on{opacity:1;border-color:#FFD700}
+.flag-btn svg{width:100%;height:100%;display:block}
 /* Wallet badge */
 .wallet-btn{width:100%;padding:14px 16px;border-radius:14px;margin-top:10px;display:flex;align-items:center;gap:12px;cursor:pointer;border:none;touch-action:manipulation;transition:all 0.15s;text-align:left}
 .wallet-btn:active{transform:scale(0.97);opacity:0.85}
@@ -81,8 +85,8 @@ canvas{position:absolute;inset:0;z-index:1;will-change:transform;transform:trans
 <div id="joystick-stick"></div>
 <button id="modeBtn" onclick="toggleMode()">🕹️ JOYSTICK</button>
 <div id="ui">
-  <div class="label">SCORE</div><div class="val" id="scoreEl">0</div>
-  <div class="label" style="margin-top:3px">LEVEL</div><div class="val" id="levelEl">1</div>
+  <div class="label" id="labScore">SCORE</div><div class="val" id="scoreEl">0</div>
+  <div class="label" id="labLevel" style="margin-top:3px">LEVEL</div><div class="val" id="levelEl">1</div>
 </div>
 <div id="lifeGainMsg"></div>
 <div id="livesBar"></div>
@@ -94,42 +98,49 @@ canvas{position:absolute;inset:0;z-index:1;will-change:transform;transform:trans
   <div class="bar-label" id="barLabel">0 / 30 eggs → Level 2</div>
 </div>
 
-<div id="panel">
-  <h2>🐓 FRANC RUN</h2>
-  <p>Collect golden eggs &amp; dodge enemies!<br>
-  <span style="color:#FFD700;font-size:12px">30 eggs = +1 level &bull; 10 levels + 💀 Sudden Death</span><br>
-  <span style="color:#c9aaee;font-size:11px">Weapons from level 4 &bull; Level 11 = Sudden Death!</span></p>
-
-  <button class="btn btn-play" id="playBtn" onclick="startGame()" style="opacity:0.5" disabled>⏳ Loading...</button>
-
-  <button class="wallet-btn disconnected" id="walletBtn" onclick="goToWallet()">
-    <span class="wlock" id="walletLock">🔒</span>
-    <span class="wtxt">
-      <span class="wt-main" id="walletMain">TAP TO UNLOCK 10 LIVES</span>
-      <span class="wt-sub" id="walletSub">Wallet not connected</span>
-    </span>
-  </button>
-
-  <hr class="divider">
-  <button class="btn btn-blue" onclick="toggleScorePanel()">🏆 High Scores</button>
-  <div id="scorePanel" style="display:none;margin-top:10px">
-    <div class="score-section" id="scoreSection"></div>
-  </div>
-  <div class="franc-box">
-    <div style="font-family:'Bangers',cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:8px">💎 $FRANC RULES</div>
-    <div style="font-size:12px;color:#c9aaee;line-height:2">
-      <div style="display:flex;align-items:center;gap:8px"><span style="font-size:18px">💔</span><span><span style="color:#ff8888">Without $FRANC:</span> <b style="color:#fff">1 life only</b></span></div>
-      <div style="display:flex;align-items:flex-start;gap:8px;margin-top:4px"><span style="font-size:18px">❤️</span><span><span style="color:#a3e635">Hold $FRANC:</span><br><b style="color:#FFD700">10 lives</b> + <b style="color:#00eeff">+ triple shot</b> 🔫🔫🔫</span></div>
-    </div>
-  </div>
-</div>
+<div id="panel"></div>
 
 <script>
 const SUPABASE       = 'https://mubqtnqulpyehkgubhnh.supabase.co/functions/v1';
 const WALLET_MINIAPP = 'https://t.me/FrancisLeCoqBot/wallet'; // Mini App Telegram
 
+// ══ LANGUE FR / EN ════════════════════════════════════════════
+const TXT={
+  en:{
+    sub:'Collect golden eggs &amp; dodge enemies!',rule1:'30 eggs = +1 level &bull; 10 levels + 💀 Sudden Death',rule2:'Weapons from level 4 &bull; Level 11 = Sudden Death!',
+    loading:'⏳ Loading...',play:'▶ PLAY',scores:'🏆 High Scores',rules:'💎 $FRANC RULES',
+    no1:'Without $FRANC:',no2:'1 life only',yes1:'Hold $FRANC:',yes2:'10 lives',yes3:'+ triple shot',
+    connected:'WALLET CONNECTED ✅',noFranc:'NO $FRANC FOUND',buy:'Buy $FRANC to unlock bonuses',tap:'TAP TO UNLOCK 10 LIVES',notLinked:'Wallet not connected',
+    stars:'Unlocked via ⭐',found:(s,n)=>`$FRANC detected ${s} — ${n} lives unlocked!`,
+    score:'SCORE',level:'LEVEL',lvl:'Level',eggs:'eggs',toLevel:'eggs → Level ',sudden:'💀 SUDDEN DEATH!',suddenBar:'💀 SUDDEN DEATH — SCORE: ',
+    fight:'🏆 FIGHT TO THE DEATH!',l7:'💥 CLEARED! CATCH YOUR BREATH!',l8:'🔥 THINGS ARE HEATING UP!',l9:'💥 LAST CHANCE TO BREATHE!',pistolOn:'🔫 PISTOL UNLOCKED!',pistol:'🔫 PISTOL',
+    life:'❤️ +1 LIFE!',none:'No scores yet!',none2:'Play your first game to set a record',best3:'YOUR BEST 3',
+    over:'GAME OVER',record:'🥇 NEW RECORD!',again:'🔄 Play Again',menu:'🏠 Menu',drag:'👆 DRAG',joy:'🕹️ JOYSTICK',dragHint:'DRAG'
+  },
+  fr:{
+    sub:'Ramasse les œufs d\'or et évite les ennemis !',rule1:'30 œufs = +1 niveau &bull; 10 niveaux + 💀 Mort subite',rule2:'Armes dès le niveau 4 &bull; Niveau 11 = Mort subite !',
+    loading:'⏳ Chargement...',play:'▶ JOUER',scores:'🏆 Meilleurs scores',rules:'💎 RÈGLES $FRANC',
+    no1:'Sans $FRANC :',no2:'1 seule vie',yes1:'Avec $FRANC :',yes2:'10 vies',yes3:'+ triple tir',
+    connected:'WALLET CONNECTÉ ✅',noFranc:'AUCUN $FRANC TROUVÉ',buy:'Achète du $FRANC pour débloquer les bonus',tap:'TAPE POUR DÉBLOQUER 10 VIES',notLinked:'Wallet non connecté',
+    stars:'Débloqué avec ⭐',found:(s,n)=>`$FRANC détecté ${s} — ${n} vies débloquées !`,
+    score:'SCORE',level:'NIVEAU',lvl:'Niveau',eggs:'œufs',toLevel:'œufs → Niveau ',sudden:'💀 MORT SUBITE !',suddenBar:'💀 MORT SUBITE — SCORE : ',
+    fight:'🏆 COMBAT À MORT !',l7:'💥 ÉCRAN VIDÉ ! REPRENDS TON SOUFFLE !',l8:'🔥 ÇA CHAUFFE !',l9:'💥 DERNIER RÉPIT !',pistolOn:'🔫 PISTOLET DÉBLOQUÉ !',pistol:'🔫 PISTOLET',
+    life:'❤️ +1 VIE !',none:'Aucun score pour le moment !',none2:'Lance ta première partie pour battre un record',best3:'TES 3 MEILLEURS SCORES',
+    over:'PERDU !',record:'🥇 NOUVEAU RECORD !',again:'🔄 Rejouer',menu:'🏠 Menu',drag:'👆 DOIGT',joy:'🕹️ JOYSTICK',dragHint:'GLISSE'
+  }
+};
+// Choix du joueur, sinon celui fait dans les autres jeux, sinon la langue de Telegram
+let LANG=localStorage.getItem('lcfLang')||localStorage.getItem('flc_lang')||(/^fr/i.test(window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language||'')?'fr':'en');
+if(!TXT[LANG])LANG='en';
+function T(k){return TXT[LANG][k];}
+function setLang(l){
+  LANG=l;try{localStorage.setItem('lcfLang',l);}catch(e){}
+  if(gameState==='menu')renderMenu();
+}
+
 // ══ WALLET ════════════════════════════════════════════════════
 function goToWallet(){
+  walletAt=Date.now();
   const tg=window.Telegram?.WebApp;
   // openTelegramLink ouvre dans le WebView Telegram natif
   if(tg&&tg.openTelegramLink){
@@ -143,9 +154,9 @@ function goToWallet(){
 
 // Texte du sous-titre wallet selon la source de déblocage
 function walletSubText(){
-  if(unlockReason==='stars')return 'Unlocked via ⭐';
+  if(unlockReason==='stars')return T('stars');
   const sym = unlockReason==='ton' ? '💎' : '◎'; // 💎 TON · ◎ Solana
-  return `$FRANC detected ${sym} — ${MAX_LIVES} lives unlocked!`;
+  return T('found')(sym,MAX_LIVES);
 }
 
 // Cadenas : SVG vert OUVERT quand débloqué (rendu fiable), emoji fermé sinon
@@ -170,27 +181,29 @@ function updateWalletBadge(){
   if(hasFranc){
     btn.className='wallet-btn connected';
     lock.innerHTML=lockHTML(true);
-    main.textContent='WALLET CONNECTED ✅';
+    main.textContent=T('connected');
     sub.textContent=walletSubText();
   } else if(walletLinked){
     btn.className='wallet-btn disconnected';
     lock.innerHTML=lockHTML(false);
-    main.textContent='NO $FRANC FOUND';
-    sub.textContent='Buy $FRANC to unlock bonuses';
+    main.textContent=T('noFranc');
+    sub.textContent=T('buy');
   } else {
     btn.className='wallet-btn disconnected';
     lock.innerHTML=lockHTML(false);
-    main.textContent='TAP TO UNLOCK 10 LIVES';
-    sub.textContent='Wallet not connected';
+    main.textContent=T('tap');
+    sub.textContent=T('notLinked');
   }
 }
 
+let playReady=false; // JOUER ne se rebloque jamais une fois débloqué
 function enablePlayBtn(){
+  playReady=true;
   const btn=document.getElementById('playBtn');
   if(!btn)return;
   btn.disabled=false;
   btn.style.opacity='1';
-  btn.textContent='▶ PLAY';
+  btn.textContent=T('play');
 }
 
 // ══ CANVAS ════════════════════════════════════════════════════
@@ -238,7 +251,7 @@ function playSound(type){
 
 // ══ SCORES ════════════════════════════════════════════════════
 function getLocalScores(){try{return JSON.parse(localStorage.getItem('lcfScores')||'[]')}catch(e){return[]}}
-function saveLocalScore(s,lvl){let sc=getLocalScores();sc.push({score:s,level:lvl,date:new Date().toLocaleDateString('en')});sc.sort((a,b)=>b.score-a.score);sc=sc.slice(0,3);try{localStorage.setItem('lcfScores',JSON.stringify(sc))}catch(e){}}
+function saveLocalScore(s,lvl){let sc=getLocalScores();sc.push({score:s,level:lvl,date:new Date().toLocaleDateString(LANG==='fr'?'fr-FR':'en')});sc.sort((a,b)=>b.score-a.score);sc=sc.slice(0,3);try{localStorage.setItem('lcfScores',JSON.stringify(sc))}catch(e){}}
 
 let scorePanelOpen=false;
 function toggleScorePanel(){
@@ -251,14 +264,14 @@ function renderScorePanel(sec){
   if(!sec)return;
   const sc=getLocalScores();
   if(!sc.length){
-    sec.innerHTML='<div style="color:#888;font-size:13px;text-align:center;padding:14px">No scores yet!<br><span style="font-size:11px;color:#666">Play your first game to set a record</span></div>';
+    sec.innerHTML='<div style="color:#888;font-size:13px;text-align:center;padding:14px">'+T('none')+'<br><span style="font-size:11px;color:#666">'+T('none2')+'</span></div>';
     return;
   }
   const medals=['🥇','🥈','🥉'];
-  let html='<div style="font-family:Bangers,cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:6px;text-align:center">YOUR BEST 3</div>';
+  let html='<div style="font-family:Bangers,cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:6px;text-align:center">'+T('best3')+'</div>';
   html+='<ul class="slist">';
   sc.forEach((s,i)=>{
-    html+=`<li><span style="font-size:18px">${medals[i]}</span> <span style="flex:1;margin-left:8px">Level ${s.level||'?'} — ${s.date}</span><span style="color:#FFD700;font-family:Bangers,cursive;font-size:18px">${s.score} 🥚</span></li>`;
+    html+=`<li><span style="font-size:18px">${medals[i]}</span> <span style="flex:1;margin-left:8px">${T('lvl')} ${s.level||'?'} — ${s.date}</span><span style="color:#FFD700;font-family:Bangers,cursive;font-size:18px">${s.score} 🥚</span></li>`;
   });
   html+='</ul>';
   sec.innerHTML=html;
@@ -279,22 +292,20 @@ function getEnemySpeed(lvl){let s;if(lvl===1)s=0.6;else if(lvl<=6)s=1.0+(lvl-1)*
 function getHomingRatio(lvl){if(lvl<=3)return 0;if(lvl===4)return 0.10;if(lvl===5)return 0.20;if(lvl===6)return 0.30;if(lvl===7)return 0.40;if(lvl>=8)return 0.50;return 0.50;}
 function getMortSubiteTier(){return Math.min(20,MORT_SUBITE+Math.floor(Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL)/30));}
 
-// ══ $FRANC — BLOQUE PLAY JUSQU'À LA FIN ══════════════════════
-let MAX_LIVES=1,hasFranc=false,walletLinked=false,totalEggsEver=0;
-let unlockReason=null;  // "solana" | "ton" | "stars" | null
+// ══ $FRANC — vérifié en arrière-plan, sans bloquer JOUER ══════
+let hasFranc=localStorage.getItem('flc_holder')==='true'; // dernier état connu, revérifié au chargement
+let MAX_LIVES=hasFranc?10:1,walletLinked=false,totalEggsEver=0;
+let unlockReason=hasFranc?(localStorage.getItem('flc_reason')||'solana'):null;  // "solana" | "ton" | "stars" | null
 let francBalance=0;     // solde réel (0 si déblocage via Stars)
 
-let detectFrancRunning=false;
+let detectFrancRunning=false,lastDetect=0,walletAt=0;
 let detectFrancTimeout=null;
 async function detectFranc(){
-  if(detectFrancRunning)return;
-  detectFrancRunning=true;
+  if(detectFrancRunning||Date.now()-lastDetect<4000)return;
+  detectFrancRunning=true;lastDetect=Date.now();
   // Timeout de sécurité : reset le flag après 8s max
   clearTimeout(detectFrancTimeout);
   detectFrancTimeout=setTimeout(()=>{detectFrancRunning=false;},8000);
-  // Désactive PLAY pendant le chargement
-  const btn=document.getElementById('playBtn');
-  if(btn){btn.disabled=true;btn.style.opacity='0.5';btn.textContent='⏳ Loading...';}
 
   const tg=window.Telegram?.WebApp;
   if(tg){tg.ready();tg.expand();}
@@ -308,7 +319,6 @@ async function detectFranc(){
       });
       if(res.ok){
         const d=await res.json();
-        console.log('check-franc:',JSON.stringify(d));
         walletLinked = !!(d && d.walletLinked);
 
         // Verdict de déblocage : nouveau backend → d.unlocked,
@@ -321,14 +331,19 @@ async function detectFranc(){
         // Solde réel (0 pour un déblocage via Stars)
         francBalance = hasFranc ? Number(d.balance || 0) : 0;
 
-        MAX_LIVES = hasFranc ? (d.lives || 10) : 1; // valeur serveur uniquement
+        localStorage.setItem('flc_holder',JSON.stringify(hasFranc));
+        localStorage.setItem('flc_reason',unlockReason||'');
+
+        if(gameState==='play'){
+          // $FRANC trouvé juste après le départ : on ajoute les vies manquantes
+          if(hasFranc&&MAX_LIVES===1){MAX_LIVES=10;lives+=9;updateLivesBar(lives);}
+        }else MAX_LIVES = hasFranc ? (d.lives || 10) : 1; // valeur serveur uniquement
       }
     }catch(e){
       console.error('check-franc error:',e);
     }
   }
 
-  // Active PLAY seulement après
   enablePlayBtn();
   updateWalletBadge();
   // Rafraîchit aussi l'écran gameover si on est dessus
@@ -345,8 +360,8 @@ function refreshGameOverPanel(){
     const main=walletBtn.querySelector('.wt-main');
     const sub=walletBtn.querySelector('.wt-sub');
     if(lock)lock.innerHTML=lockHTML(hasFranc);
-    if(main)main.textContent=hasFranc?'WALLET CONNECTED ✅':'TAP TO UNLOCK 10 LIVES';
-    if(sub)sub.textContent=hasFranc?walletSubText():walletLinked?'Buy $FRANC to unlock bonuses':'Wallet not connected';
+    if(main)main.textContent=hasFranc?T('connected'):T('tap');
+    if(sub)sub.textContent=hasFranc?walletSubText():walletLinked?T('buy'):T('notLinked');
   }
 }
 
@@ -355,12 +370,12 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&(gameState==='menu'||gameState==='gameover')) detectFranc();
 });
 
-// Refresh uniquement sur menu et game over — JAMAIS pendant le jeu
+// Refresh uniquement sur menu et game over — JAMAIS pendant le jeu.
+// Rapide si le joueur vient d'ouvrir son wallet, sinon toutes les 2 min (inutile s'il a déjà du $FRANC)
 setInterval(()=>{
-  if((gameState==='menu'||gameState==='gameover')&&document.visibilityState==='visible'&&!detectFrancRunning) detectFranc();
-}, 20000);
-
-detectFranc(); // Lance au démarrage
+  if(hasFranc||document.visibilityState!=='visible'||(gameState!=='menu'&&gameState!=='gameover'))return;
+  if(Date.now()-walletAt<300000||Date.now()-lastDetect>120000)detectFranc();
+}, 15000);
 
 function saveCumulativeEggs(n){
   // Sauvegarde en ligne désactivée — uniquement local
@@ -370,7 +385,7 @@ function updateLivesBar(l){livesBar.innerHTML=`<span style="font-size:22px;filte
 let lifeGainTimeout=null;
 function showLifeGain(){
   const el=document.getElementById('lifeGainMsg');if(!el||gameState!=='play')return;
-  el.textContent='❤️ +1 LIFE!';el.style.display='block';el.style.opacity='0';el.style.animation='none';void el.offsetHeight;el.style.animation='lifeGain 1.8s ease-out';
+  el.textContent=T('life');el.style.display='block';el.style.opacity='0';el.style.animation='none';void el.offsetHeight;el.style.animation='lifeGain 1.8s ease-out';
   clearTimeout(lifeGainTimeout);lifeGainTimeout=setTimeout(()=>{el.style.animation='none';el.style.opacity='0';el.style.display='none';},1900);
   playSound('coin');
 }
@@ -405,19 +420,19 @@ function showMsg(text,d=1000,cls=''){clearTimeout(msgTimeout);msgEl.textContent=
 function clearEnemiesExplosion(c1,c2){enemies.forEach(e=>{spawnParticles(e.x,e.y,c1,14,true);spawnParticles(e.x,e.y,c2,8,true);triggerShake(6,15);});enemies=[];bullets=[];playSound('levelup');}
 function showLevelUp(lvl){
   clearTimeout(levelupTimeout);
-  if(isMortSubite(lvl)){levelupEl.textContent='💀 SUDDEN DEATH!';levelupEl.style.color='#ff2222';levelupEl.style.textShadow='0 0 20px #ff0000,0 0 40px #ff0000';clearEnemiesExplosion('#ff4400','#ffaa00');setTimeout(()=>{weaponEl.style.fontSize='13px';weaponEl.textContent='🏆 FIGHT TO THE DEATH!';weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},5000);},600);}
-  else{levelupEl.textContent='⭐ LEVEL '+lvl+'!';levelupEl.style.color='#FFD700';levelupEl.style.textShadow='0 0 20px #FFD700,0 0 40px #ff8800';
-    if(lvl===7){clearEnemiesExplosion('#a855f7','#FFD700');setTimeout(()=>{weaponEl.textContent='💥 CLEARED! CATCH YOUR BREATH!';weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
-    if(lvl===8){clearEnemiesExplosion('#ff6600','#ff4400');setTimeout(()=>{weaponEl.textContent='🔥 THINGS ARE HEATING UP!';weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}if(lvl===9){clearEnemiesExplosion('#ff4400','#ff8800');setTimeout(()=>{weaponEl.textContent='💥 LAST CHANCE TO BREATHE!';weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
+  if(isMortSubite(lvl)){levelupEl.textContent=T('sudden');levelupEl.style.color='#ff2222';levelupEl.style.textShadow='0 0 20px #ff0000,0 0 40px #ff0000';clearEnemiesExplosion('#ff4400','#ffaa00');setTimeout(()=>{weaponEl.style.fontSize='13px';weaponEl.textContent=T('fight');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},5000);},600);}
+  else{levelupEl.textContent='⭐ '+T('level')+' '+lvl+(LANG==='fr'?' !':'!');levelupEl.style.color='#FFD700';levelupEl.style.textShadow='0 0 20px #FFD700,0 0 40px #ff8800';
+    if(lvl===7){clearEnemiesExplosion('#a855f7','#FFD700');setTimeout(()=>{weaponEl.textContent=T('l7');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
+    if(lvl===8){clearEnemiesExplosion('#ff6600','#ff4400');setTimeout(()=>{weaponEl.textContent=T('l8');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}if(lvl===9){clearEnemiesExplosion('#ff4400','#ff8800');setTimeout(()=>{weaponEl.textContent=T('l9');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
     
   }
   levelupEl.className='show';levelupTimeout=setTimeout(()=>{levelupEl.className='';},2500);playSound('levelup');
-  if(getWeapon(lvl)==='pistol'&&lvl===4){weaponEl.textContent='🔫 PISTOL UNLOCKED!';weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);}
+  if(getWeapon(lvl)==='pistol'&&lvl===4){weaponEl.textContent=T('pistolOn');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);}
 }
 function updateProgressBar(){
   const lvl=getLevel(score);
-  if(isMortSubite(lvl)){const beyond=Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL);barFill.style.width=((beyond%30)/30)*100+'%';barFill.style.background='linear-gradient(90deg,#ff2222,#ff8800)';barLabel.textContent='💀 SUDDEN DEATH — SCORE: '+score;}
-  else{barFill.style.background='linear-gradient(90deg,#a855f7,#FFD700)';barFill.style.width=getLevelProgress(score)+'%';barLabel.textContent=getLevelEggs(score)+' / '+EGGS_PER_LEVEL+' eggs → Level '+(lvl+1);}
+  if(isMortSubite(lvl)){const beyond=Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL);barFill.style.width=((beyond%30)/30)*100+'%';barFill.style.background='linear-gradient(90deg,#ff2222,#ff8800)';barLabel.textContent=T('suddenBar')+score;}
+  else{barFill.style.background='linear-gradient(90deg,#a855f7,#FFD700)';barFill.style.width=getLevelProgress(score)+'%';barLabel.textContent=getLevelEggs(score)+' / '+EGGS_PER_LEVEL+' '+T('toLevel')+(lvl+1);}
 }
 
 const JOY_RADIUS=72,JOY_SPEED_MAX=3.4,DRAG_LERP=0.18;
@@ -430,7 +445,7 @@ function showJoyBase(){const a=getJoyAnchor();joystickBase.style.cssText=`displa
 function resetStickCenter(){const a=getJoyAnchor();joystickStick.style.left=a.x+'px';joystickStick.style.top=a.y+'px';}
 function hideJoy(){joystickBase.style.display='none';joystickStick.style.display='none';joyDX=0;joyDY=0;joyActive=false;}
 function updateStick(tx,ty){const a=getJoyAnchor();const dx=tx-a.x,dy=ty-a.y;const dist=Math.hypot(dx,dy);const capped=Math.min(dist,JOY_RADIUS);const ang=Math.atan2(dy,dx);joystickStick.style.left=(a.x+Math.cos(ang)*capped)+'px';joystickStick.style.top=(a.y+Math.sin(ang)*capped)+'px';const norm=dist>6?capped/JOY_RADIUS:0;joyDX=norm>0?Math.cos(ang)*norm:0;joyDY=norm>0?Math.sin(ang)*norm:0;}
-function applyInputMode(){if(!isMobile)return;modeBtnEl.style.display='block';modeBtnEl.textContent=inputMode==='joystick'?'👆 DRAG':'🕹️ JOYSTICK';}
+function applyInputMode(){if(!isMobile)return;modeBtnEl.style.display='block';modeBtnEl.textContent=inputMode==='joystick'?T('drag'):T('joy');}
 function toggleMode(){inputMode=inputMode==='joystick'?'drag':'joystick';try{localStorage.setItem('lcfInputMode',inputMode);}catch(e){}hideJoy();dragActive=false;fingerRing.active=false;applyInputMode();if(inputMode==='joystick'&&gameState==='play')showJoyBase();}
 if(isMobile){
   touchZone.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];if(inputMode==='joystick'){joyActive=true;joyDX=0;joyDY=0;showJoyBase();updateStick(t.clientX,t.clientY);}else{dragActive=true;dragTouchX=t.clientX;dragTouchY=t.clientY;fingerRing.active=true;fingerRing.x=t.clientX;fingerRing.y=t.clientY;fingerRing.alpha=1;}},{passive:false});
@@ -491,7 +506,7 @@ function drawMobileHints(){
   if(!isMobile)return;ctx.save();
   if(inputMode==='drag'){
     if(player&&(fingerRing.active||fingerRing.alpha>0)){const a=fingerRing.active?Math.min(1,fingerRing.alpha):fingerRing.alpha;const pulse=1+0.08*Math.sin(frameCount*0.22);ctx.globalAlpha=a*0.35;ctx.strokeStyle='#a855f7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(player.x,player.y+18,46*pulse*SCALE,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=a*0.18;ctx.fillStyle='#c084fc';ctx.beginPath();ctx.arc(player.x,player.y+18,36*SCALE,0,Math.PI*2);ctx.fill();}
-    if(!dragActive){ctx.globalAlpha=0.15;ctx.strokeStyle='#c084fc';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(canvas.width/2,canvas.height-60,32,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='10px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('DRAG',canvas.width/2,canvas.height-60);}
+    if(!dragActive){ctx.globalAlpha=0.15;ctx.strokeStyle='#c084fc';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(canvas.width/2,canvas.height-60,32,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='10px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(T('dragHint'),canvas.width/2,canvas.height-60);}
   }else{const jcx=canvas.width/2,jcy=canvas.height-95;const aa=joyActive?0.55:0.22;ctx.globalAlpha=aa;ctx.strokeStyle=joyActive?'#c084fc':'#a855f7';ctx.lineWidth=joyActive?3:2.5;ctx.beginPath();ctx.arc(jcx,jcy,72,0,Math.PI*2);ctx.stroke();ctx.fillStyle=joyActive?'rgba(220,170,255,0.8)':'rgba(192,132,252,0.4)';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▲',jcx,jcy-52);ctx.fillText('▼',jcx,jcy+52);ctx.fillText('◀',jcx-52,jcy);ctx.fillText('▶',jcx+52,jcy);ctx.globalAlpha=joyActive?0.6:0.28;ctx.fillStyle='#c084fc';ctx.beginPath();ctx.arc(jcx,jcy,14,0,Math.PI*2);ctx.fill();}
   ctx.restore();
 }
@@ -502,7 +517,6 @@ function startGame(){
   // Recalcule MAX_LIVES proprement à chaque nouvelle partie
   MAX_LIVES = hasFranc ? 10 : 1; // toujours 10 au départ
   lives=MAX_LIVES;
-  console.log('startGame: MAX_LIVES='+MAX_LIVES+' hasFranc='+hasFranc);
   clearTimeout(lifeGainTimeout);const lgEl=document.getElementById('lifeGainMsg');if(lgEl){lgEl.style.animation='none';lgEl.style.opacity='0';lgEl.style.display='none';}
   gameState='play';score=0;lastLifeBonusScore=-1;enemies=[];coins=[];bullets=[];particles=[];floatingTexts=[];
   lastLevel=1;shootCooldown=0;frameCount=0;eliteCounter=0;
@@ -669,7 +683,7 @@ function update(){
     }
   }
   bullets=bullets.filter(b=>{b.x+=b.vx;b.y+=b.vy;b.life--;if(b.life<=0||b.x<-20||b.x>canvas.width+20||b.y<-20||b.y>canvas.height+20)return false;for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(Math.hypot(b.x-e.x,b.y-e.y)<(e.big?38:24)*SCALE){e.hp--;spawnParticles(b.x,b.y,'#ff4400',4);if(e.hp<=0){spawnParticles(e.x,e.y,'#8b1a1a',12,true);spawnParticles(e.x,e.y,'#ff4400',8);addFloatText(e.x,e.y-20,'💀',null,28);playSound('kill');enemies.splice(i,1);}return false;}}return true;});
-  const _baseSpd=getEnemySpeed(lvl);enemies.forEach(e=>{e.t++;const edx=player.x-e.x,edy=player.y-e.y,ed=Math.hypot(edx,edy)||1;const spd=(e.elite?1.5:1)*_baseSpd;if(e.homing){e.x+=edx/ed*spd;e.y+=edy/ed*spd;}else{e.x+=e.vx;e.y+=e.vy;}if(Math.hypot(player.x-e.x,player.y-e.y)<(e.big?42:32)*SCALE&&player.inv<=0){lives--;player.inv=300;playSound('hit');triggerShake(10,22);spawnParticles(player.x,player.y,'#ffcc00',12);playerAnim.squish=0.7;updateLivesBar(lives);if(lives<=0){lives=0;updateLivesBar(0);playSound('die');triggerShake(22,70);floatingTexts=[];particles=[];clearTimeout(lifeGainTimeout);const lgEl=document.getElementById('lifeGainMsg');if(lgEl){lgEl.style.animation='none';lgEl.style.opacity='0';lgEl.style.display='none';}saveCumulativeEggs(score);saveLocalScore(score,getLevel(score));gameState='dying';setTouchOverlay(false);showMsg('GAME OVER',99999,'gameover');setTimeout(()=>{gameState='gameover';showGameOver();},1800);}}});
+  const _baseSpd=getEnemySpeed(lvl);enemies.forEach(e=>{e.t++;const edx=player.x-e.x,edy=player.y-e.y,ed=Math.hypot(edx,edy)||1;const spd=(e.elite?1.5:1)*_baseSpd;if(e.homing){e.x+=edx/ed*spd;e.y+=edy/ed*spd;}else{e.x+=e.vx;e.y+=e.vy;}if(Math.hypot(player.x-e.x,player.y-e.y)<(e.big?42:32)*SCALE&&player.inv<=0){lives--;player.inv=300;playSound('hit');triggerShake(10,22);spawnParticles(player.x,player.y,'#ffcc00',12);playerAnim.squish=0.7;updateLivesBar(lives);if(lives<=0){lives=0;updateLivesBar(0);playSound('die');triggerShake(22,70);floatingTexts=[];particles=[];clearTimeout(lifeGainTimeout);const lgEl=document.getElementById('lifeGainMsg');if(lgEl){lgEl.style.animation='none';lgEl.style.opacity='0';lgEl.style.display='none';}saveCumulativeEggs(score);saveLocalScore(score,getLevel(score));gameState='dying';setTouchOverlay(false);showMsg(T('over'),99999,'gameover');setTimeout(()=>{gameState='gameover';showGameOver();},1800);}}});
   enemies=enemies.filter(e=>e.x>-80&&e.x<canvas.width+80&&e.y>-80&&e.y<canvas.height+80);
   coins.forEach(c=>{c.x+=c.vx;c.y+=c.vy;c.t++;});
   coins=coins.filter(c=>{if(Math.hypot(player.x-c.x,player.y-c.y)<30*SCALE){score++;playSound('coin');spawnParticles(c.x,c.y,'#FFD700',10);spawnParticles(c.x,c.y,'#fff',4);addFloatText(c.x,c.y-20,'+1',null,20);playerAnim.squish=1.25;const curLvl=getLevel(score);return false;}return c.x>-50&&c.x<canvas.width+50&&c.y>-50&&c.y<canvas.height+50;});
@@ -718,7 +732,7 @@ function drawBg(){
   ctx.globalAlpha=0.85;ctx.drawImage(bgStarsCanvas,0,0);ctx.globalAlpha=1;
   if(c.glow){ctx.fillStyle=c.glow;ctx.fillRect(0,canvas.height-500,canvas.width,500);}
 }
-function drawWeaponHUD(lvl){const w=getWeapon(lvl);if(w==='none')return;ctx.save();const cx=canvas.width/2,cy=canvas.height-50;ctx.fillStyle='rgba(13,5,32,0.75)';ctx.beginPath();ctx.roundRect(cx-80,cy-16,160,32,8);ctx.fill();ctx.strokeStyle='rgba(168,85,247,0.7)';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='bold 14px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🔫 PISTOL',cx,cy);ctx.restore();}
+function drawWeaponHUD(lvl){const w=getWeapon(lvl);if(w==='none')return;ctx.save();const cx=canvas.width/2,cy=canvas.height-50;ctx.fillStyle='rgba(13,5,32,0.75)';ctx.beginPath();ctx.roundRect(cx-80,cy-16,160,32,8);ctx.fill();ctx.strokeStyle='rgba(168,85,247,0.7)';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='bold 14px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(T('pistol'),cx,cy);ctx.restore();}
 function draw(){
   ctx.save();if(shakeDur>0)applyShake();drawBg();
   if(gameState==='menu'){ctx.fillStyle='rgba(13,5,32,0.75)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();return;}
@@ -736,22 +750,21 @@ function draw(){
 function showGameOver(){
   panel.style.borderColor='rgba(200,0,0,0.6)';panel.style.boxShadow='0 0 80px rgba(180,0,0,0.7)';
   const sc=getLocalScores();const rankIdx=sc.findIndex(s=>s.score===score);const rank=rankIdx+1;
-  let rankHtml='';if(rank===1)rankHtml='<div style="color:#FFD700;font-size:15px;margin:6px 0">🥇 NEW RECORD!</div>';else if(rank>=2&&rank<=3)rankHtml=`<div style="color:#C0C0C0;font-size:13px;margin:6px 0">🏅 Podium #${rank}!</div>`;
+  let rankHtml='';if(rank===1)rankHtml='<div style="color:#FFD700;font-size:15px;margin:6px 0">'+T('record')+'</div>';else if(rank>=2&&rank<=3)rankHtml=`<div style="color:#C0C0C0;font-size:13px;margin:6px 0">🏅 Podium #${rank}</div>`;
   panel.innerHTML=`
-    <h2 style="color:#ff0000;font-size:36px;text-shadow:0 0 20px #ff0000;letter-spacing:3px">💀 GAME OVER</h2>
-    <p style="font-size:22px;color:#FFD700;margin:8px 0;font-family:'Bangers',cursive;letter-spacing:2px"><b>${score}</b> eggs — Level <b>${getLevel(score)}</b></p>
+    <h2 style="color:#ff0000;font-size:36px;text-shadow:0 0 20px #ff0000;letter-spacing:3px">💀 ${T('over')}</h2>
+    <p style="font-size:22px;color:#FFD700;margin:8px 0;font-family:'Bangers',cursive;letter-spacing:2px"><b>${score}</b> ${T('eggs')} — ${T('lvl')} <b>${getLevel(score)}</b></p>
     ${rankHtml}
-    <button class="btn btn-play" onclick="startGame()" style="margin-top:10px">🔄 Play Again</button>
-    <button class="btn btn-gray" onclick="goMenu()" style="margin-top:6px;font-size:13px">🏠 Menu</button>
+    <button class="btn btn-play" onclick="startGame()" style="margin-top:10px">${T('again')}</button>
+    <button class="btn btn-gray" onclick="goMenu()" style="margin-top:6px;font-size:13px">${T('menu')}</button>
     <button class="wallet-btn ${hasFranc?'connected':'disconnected'}" onclick="goToWallet()" style="margin-top:8px">
       <span class="wlock">${hasFranc?lockHTML(true):lockHTML(false)}</span>
       <span class="wtxt">
-        <span class="wt-main">${hasFranc?'WALLET CONNECTED ✅':'TAP TO UNLOCK 10 LIVES'}</span>
-        <span class="wt-sub">${hasFranc?walletSubText():walletLinked?'Buy $FRANC to unlock bonuses':'Wallet not connected'}</span>
+        <span class="wt-main">${hasFranc?T('connected'):T('tap')}</span>
+        <span class="wt-sub">${hasFranc?walletSubText():walletLinked?T('buy'):T('notLinked')}</span>
       </span>
     </button>
     <hr style="border:none;border-top:1px solid rgba(168,85,247,0.2);margin:14px 0">
-    <b style="font-size:13px;font-family:'Bangers',cursive;letter-spacing:2px;color:#FFD700">YOUR BEST 3</b>
     <div class="score-section" id="goScoreSection" style="margin-top:6px"></div>`;
   panel.classList.remove('hidden');
   renderScorePanel(document.getElementById('goScoreSection'));
@@ -760,42 +773,61 @@ function showGameOver(){
 function goMenu(){
   gameState='menu';msgEl.className='';setTouchOverlay(false);
   panel.style.borderColor='';panel.style.boxShadow='';scorePanelOpen=false;
-  panel.innerHTML=`
-    <h2>🐓 FRANC RUN</h2>
-    <p>Collect golden eggs &amp; dodge enemies!<br>
-    <span style="color:#FFD700;font-size:12px">30 eggs = +1 level &bull; 10 levels + 💀 Sudden Death</span><br>
-    <span style="color:#c9aaee;font-size:11px">Weapons from level 4 &bull; Level 11 = Sudden Death!</span></p>
-    <button class="btn btn-play" id="playBtn" onclick="startGame()" style="opacity:0.5" disabled>⏳ Loading...</button>
-    <button class="wallet-btn ${hasFranc?'connected':'disconnected'}" id="walletBtn" onclick="goToWallet()">
-      <span class="wlock" id="walletLock">${hasFranc?lockHTML(true):lockHTML(false)}</span>
-      <span class="wtxt">
-        <span class="wt-main" id="walletMain">${hasFranc?'WALLET CONNECTED ✅':'TAP TO UNLOCK 10 LIVES'}</span>
-        <span class="wt-sub" id="walletSub">${hasFranc?walletSubText():walletLinked?'Buy $FRANC to unlock bonuses':'Wallet not connected'}</span>
-      </span>
-    </button>
-    <hr style="border:none;border-top:1px solid rgba(168,85,247,0.2);margin:12px 0">
-    <button class="btn btn-blue" onclick="toggleScorePanel()">🏆 High Scores</button>
-    <div id="scorePanel" style="display:none;margin-top:10px"><div class="score-section" id="scoreSection"></div></div>
-    <div class="franc-box">
-      <div style="font-family:'Bangers',cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:6px">💎 $FRANC RULES</div>
-      <div style="font-size:11px;color:#c9aaee;line-height:1.7">
-        <span style="color:#ff8888">🖤 Without $FRANC:</span> <b style="color:#fff">1 life</b> only<br>
-        <span style="color:#a3e635">💚 Holding $FRANC:</span> <b style="color:#FFD700">10 lives</b> + <b style="color:#00eeff">triple shot</b>
-      </div>
-      ${hasFranc?`<div style="margin-top:8px;padding:6px 10px;background:rgba(163,230,53,0.1);border:1px solid rgba(163,230,53,0.3);border-radius:8px;font-size:11px;text-align:center">✅ $FRANC detected! <b style="color:#FFD700">${MAX_LIVES} lives</b></div>`:''}
-    </div>`;
-  panel.classList.remove('hidden');
-  updateWalletBadge(); // Synchronise le cadenas avec l'état actuel
+  renderMenu();
   // Relance la détection
   detectFranc();
 }
+function renderMenu(){
+  document.documentElement.lang=LANG;
+  document.getElementById('labScore').textContent=T('score');
+  document.getElementById('labLevel').textContent=T('level');
+  updateProgressBar();
+  panel.innerHTML=`
+    <h2>🐓 FRANC RUN</h2>
+    <p>${T('sub')}<br>
+    <span style="color:#FFD700;font-size:12px">${T('rule1')}</span><br>
+    <span style="color:#c9aaee;font-size:11px">${T('rule2')}</span></p>
+    <button class="btn btn-play" id="playBtn" onclick="startGame()" style="opacity:0.5" disabled>${T('loading')}</button>
+    <button class="wallet-btn disconnected" id="walletBtn" onclick="goToWallet()">
+      <span class="wlock" id="walletLock"></span>
+      <span class="wtxt"><span class="wt-main" id="walletMain"></span><span class="wt-sub" id="walletSub"></span></span>
+    </button>
+    <hr class="divider">
+    <button class="btn btn-blue" onclick="toggleScorePanel()">${T('scores')}</button>
+    <div id="scorePanel" style="display:${scorePanelOpen?'block':'none'};margin-top:10px"><div class="score-section" id="scoreSection"></div></div>
+    <div class="franc-box">
+      <div style="font-family:'Bangers',cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:8px">${T('rules')}</div>
+      <div style="font-size:12px;color:#c9aaee;line-height:1.7">
+        <div>💔 <span style="color:#ff8888">${T('no1')}</span> <b style="color:#fff">${T('no2')}</b></div>
+        <div>❤️ <span style="color:#a3e635">${T('yes1')}</span> <b style="color:#FFD700">${T('yes2')}</b> <b style="color:#00eeff">${T('yes3')}</b> 🔫</div>
+      </div>
+    </div>
+    <div class="flags"><button class="flag-btn" id="flagFR" onclick="setLang('fr')" aria-label="Français"><svg viewBox="0 0 3 2"><rect width="1" height="2" x="0" fill="#0055A4"/><rect width="1" height="2" x="1" fill="#fff"/><rect width="1" height="2" x="2" fill="#EF4135"/></svg></button><button class="flag-btn" id="flagEN" onclick="setLang('en')" aria-label="English"><svg viewBox="0 0 60 30"><clipPath id="s"><rect width="60" height="30"/></clipPath><g clip-path="url(#s)"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#C8102E" stroke-width="4"/><path d="M30,0 30,30M0,15 60,15" stroke="#fff" stroke-width="10"/><path d="M30,0 30,30M0,15 60,15" stroke="#C8102E" stroke-width="6"/></g></svg></button></div>`;
+  panel.classList.remove('hidden');
+  document.getElementById('flagFR').classList.toggle('on',LANG==='fr');
+  document.getElementById('flagEN').classList.toggle('on',LANG==='en');
+  if(scorePanelOpen)renderScorePanel(document.getElementById('scoreSection'));
+  if(playReady)enablePlayBtn();
+  updateWalletBadge();
+}
 
-let lastFrameTime=0;
-function loop(ts=0){
+// Démarrage : menu affiché tout de suite. JOUER s'active dès que le $FRANC est vérifié,
+// au plus tard après 3 s, et immédiatement si le wallet est déjà connu.
+renderMenu();
+if(hasFranc)enablePlayBtn();else setTimeout(enablePlayBtn,3000);
+detectFranc();
+
+// Le jeu avance toujours à 60 pas par seconde, quel que soit l'écran (60, 90, 120 Hz...)
+const STEP=1000/60;
+let loopTs=0,loopAcc=0;
+function loop(){
   requestAnimationFrame(loop);
-  if(ts-lastFrameTime<14)return; // ~60fps max
-  lastFrameTime=ts;
-  update();draw();
+  const now=performance.now();
+  if(!loopTs){loopTs=now;loopAcc=STEP;}
+  loopAcc=Math.min(loopAcc+now-loopTs,STEP*4);loopTs=now;
+  if(loopAcc<STEP-1)return;
+  while(loopAcc>=STEP-1){loopAcc-=STEP;update();}
+  draw();
   scoreEl.textContent=score;levelEl.textContent=getLevel(score);
 }
 loop();
