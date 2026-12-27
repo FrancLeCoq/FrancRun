@@ -24,6 +24,10 @@ Collect golden eggs and dodge enemies across **11 levels** of increasing difficu
 | Level 7 | 💥 Screen clear + breather |
 | Level 11 | 💀 Sudden Death — fight to the end! |
 
+**The sky over Paris changes as you climb:** dawn (levels 1–2) → daylight (3–4) → sunset (5–6) → night (7–8) → storm (9–10) → Paris on fire (11).
+
+**Know your raptors:** 🔴 red ones fly straight, 🟢 green ones hunt you down (your pistol targets them), 🟣 spiked helmets are bigger and tougher, 🔥 flaming ones are the elite.
+
 **Controls:**
 - 📱 **Mobile** — Drag to move or use the joystick (toggle bottom-right)
 - 🖥️ **Desktop** — Move your mouse
@@ -61,8 +65,10 @@ Hold [$FRANC](https://solana.com) in your Solana wallet to unlock exclusive in-g
 ```
 FrancRun/
 ├── index.html          # Game (HTML5 Canvas, all-in-one)
-├── coq_pilote.png      # Player sprite
-├── piece_1f.png        # Coin sprite
+├── coq_sprites.webp    # Player sprite used in game: body + separate legs, for the run animation
+├── oeuf.webp           # Golden egg used in game
+├── coq_pilote.png      # Original player artwork (source of coq_sprites.webp)
+├── piece_1f.png        # Original egg artwork (source of oeuf.webp)
 └── README.md
 
 Wallet/ (separate repo)
