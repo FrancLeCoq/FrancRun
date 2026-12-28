@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🐓 FrancRun</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka+One&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#111;font-family:'Fredoka One',cursive;overflow:hidden;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
+#gameWrapper{position:relative;width:min(100vw,420px);height:min(100vh,900px);overflow:hidden;background:#0d0520;will-change:transform;transform:translateZ(0);}
+canvas{position:absolute;inset:0;z-index:1;will-change:transform;transform:translateZ(0);image-rendering:pixelated;}
+#gameTouch{position:absolute;inset:0;z-index:2;display:none;touch-action:none}
+#ui{position:absolute;top:12px;left:14px;color:#fff;z-index:5;pointer-events:none;line-height:1.6}
+#ui .label{font-size:13px;color:#b89fd4;letter-spacing:1px}
+#ui .val{color:#FFD700;font-size:22px;font-family:'Bangers',cursive;letter-spacing:2px}
+#weaponInfo{position:absolute;top:12px;left:50%;transform:translateX(-50%);color:#FFD700;z-index:5;font-size:15px;font-family:'Bangers',cursive;letter-spacing:2px;text-shadow:0 0 15px #FFD700;pointer-events:none;opacity:0;transition:opacity 0.4s}
+#livesBar{position:absolute;top:10px;right:12px;z-index:5;display:flex;gap:5px;pointer-events:none}
+#lvlProgress{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;width:300px;pointer-events:none}
+#lvlProgress .bar-bg{background:rgba(0,0,0,0.6);border-radius:20px;height:12px;border:1px solid rgba(180,100,255,0.35);overflow:hidden}
+#lvlProgress .bar-fill{height:100%;background:linear-gradient(90deg,#a855f7,#FFD700);border-radius:20px;transition:width 0.3s}
+#lvlProgress .bar-label{text-align:center;font-size:10px;color:#b89fd4;margin-top:3px}
+#msg{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:76px;color:#fff;text-shadow:0 0 40px #fff;opacity:0;transition:.3s;z-index:15;pointer-events:none;white-space:nowrap;font-family:'Bangers',cursive;letter-spacing:5px}
+#msg.show{opacity:1}
+#msg.gameover{color:#cc0000;text-shadow:0 0 30px #ff0000,0 0 60px #880000,0 0 100px #440000;font-size:72px;animation:bloodPulse 0.5s ease-in-out infinite alternate}
+@keyframes bloodPulse{0%{text-shadow:0 0 50px #ff0000,0 0 100px #cc0000,0 0 150px #880000,0 0 200px #440000;color:#880000;transform:translate(-50%,-50%) scale(0.92) skewX(-1deg)}100%{text-shadow:0 0 80px #ff2200,0 0 150px #ff0000,0 0 220px #cc0000,0 0 300px #880000;color:#ff0000;transform:translate(-50%,-50%) scale(1.08) skewX(1deg)}}
+#levelup{position:absolute;top:28%;left:50%;transform:translate(-50%,-50%);font-size:46px;color:#FFD700;text-shadow:0 0 20px #FFD700;opacity:0;transition:.3s;z-index:15;pointer-events:none;font-family:'Bangers',cursive;letter-spacing:3px;white-space:nowrap;text-align:center}
+#levelup.show{opacity:1}
+#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:340px;max-height:92vh;overflow-y:auto;background:linear-gradient(145deg,rgba(13,5,32,0.98),rgba(30,10,65,0.98));color:#fff;padding:26px 22px;border-radius:22px;z-index:20;border:2px solid rgba(180,100,255,0.35);box-shadow:0 0 60px rgba(120,40,200,0.4);text-align:center}
+#panel.hidden{display:none!important}
+#panel h2{font-size:30px;margin-bottom:4px;color:#FFD700;font-family:'Bangers',cursive;letter-spacing:3px;text-shadow:0 0 20px #FFD700}
+#panel p{font-size:13px;color:#c9aaee;margin-bottom:14px;line-height:1.5}
+.btn{width:100%;padding:15px;border:none;border-radius:12px;font-size:16px;cursor:pointer;color:#fff;margin-top:8px;font-family:'Bangers',cursive;letter-spacing:2px;touch-action:manipulation;-webkit-appearance:none;display:block;transition:all 0.15s}
+.btn:active{opacity:0.8;transform:scale(0.97)}
+.btn-play{background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 4px 15px rgba(22,163,74,0.4)}
+.btn-blue{background:linear-gradient(135deg,#6d28d9,#4c1d95);box-shadow:0 4px 15px rgba(109,40,217,0.5)}
+.btn-gray{background:rgba(100,80,150,0.4);border:1px solid rgba(168,85,247,0.3);box-shadow:none}
+.divider{border:none;border-top:1px solid rgba(168,85,247,0.2);margin:12px 0}
+.slist{text-align:left;margin:8px 0;max-height:200px;overflow-y:auto}
+.slist li{padding:5px 8px;border-bottom:1px solid rgba(180,100,255,0.1);font-size:12px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.franc-box{margin-top:12px;padding:11px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);border-radius:12px;text-align:left}
+.flags{display:flex;justify-content:center;gap:12px;margin-top:12px}
+.flag-btn{width:44px;height:30px;border-radius:7px;overflow:hidden;cursor:pointer;padding:0;border:2px solid transparent;background:none;opacity:.5}
+.flag-btn.on{opacity:1;border-color:#FFD700}
+.flag-btn svg{width:100%;height:100%;display:block}
+/* Wallet badge */
+.wallet-btn{width:100%;padding:14px 16px;border-radius:14px;margin-top:10px;display:flex;align-items:center;gap:12px;cursor:pointer;border:none;touch-action:manipulation;transition:all 0.15s;text-align:left}
+.wallet-btn:active{transform:scale(0.97);opacity:0.85}
+.wallet-btn.disconnected{background:linear-gradient(135deg,rgba(217,119,6,0.25),rgba(180,90,0,0.2));border:2px solid rgba(217,119,6,0.6)}
+.wallet-btn.connected{background:linear-gradient(135deg,rgba(22,163,74,0.25),rgba(15,100,50,0.2));border:2px solid rgba(163,230,53,0.6)}
+.wallet-btn .wlock{font-size:28px;flex-shrink:0;line-height:1;display:inline-flex;align-items:center}
+.wallet-btn .wtxt{flex:1}
+.wallet-btn .wt-main{font-family:'Bangers',cursive;font-size:20px;letter-spacing:2px;display:block}
+.wallet-btn.disconnected .wt-main{color:#fcd34d}
+.wallet-btn.connected .wt-main{color:#a3e635;text-shadow:0 0 10px rgba(163,230,53,0.5)}
+.wallet-btn .wt-sub{font-size:11px;display:block;margin-top:2px}
+.wallet-btn.disconnected .wt-sub{color:#fbbf24;opacity:0.8}
+.wallet-btn.connected .wt-sub{color:#86efac}
+/* Score */
+.score-section{margin-top:4px}
+.my-score{background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.25);border-radius:10px;padding:8px 12px;margin-bottom:8px;text-align:left;font-size:12px}
+.my-score .ms-title{font-family:'Bangers',cursive;letter-spacing:2px;font-size:13px;color:#FFD700;margin-bottom:4px}
+.top3{display:flex;gap:6px;margin-bottom:8px}
+.podium{flex:1;background:rgba(100,80,150,0.2);border-radius:10px;padding:8px 6px;text-align:center;font-size:11px}
+.podium .medal{font-size:20px;display:block;margin-bottom:3px}
+.podium .pname{font-size:10px;color:#c9aaee;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:80px;margin:0 auto}
+.podium .pscore{font-family:'Bangers',cursive;font-size:14px;color:#FFD700}
+/* Touch */
+#touch-zone{position:absolute;inset:0;z-index:6;display:none;touch-action:none}
+#joystick-base{position:absolute;border-radius:50%;background:rgba(168,85,247,0.12);border:2.5px solid rgba(168,85,247,0.5);display:none;transform:translate(-50%,-50%);pointer-events:none;width:150px;height:150px}
+#joystick-stick{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(230,180,255,0.95),rgba(160,80,240,0.85));border:2.5px solid rgba(240,200,255,0.9);display:none;transform:translate(-50%,-50%);pointer-events:none;width:66px;height:66px;box-shadow:0 0 18px rgba(168,85,247,0.8)}
+#modeBtn{position:absolute;bottom:14px;right:14px;z-index:8;display:none;background:rgba(30,10,65,0.85);border:1.5px solid rgba(168,85,247,0.5);border-radius:20px;padding:6px 13px;color:#c084fc;font-size:11px;font-family:'Fredoka One',cursive;cursor:pointer;touch-action:manipulation;letter-spacing:1px}
+@keyframes heartPop{0%{transform:scale(1)}40%{transform:scale(1.8)}70%{transform:scale(0.9)}100%{transform:scale(1)}}
+@keyframes lifeGain{0%{opacity:0;transform:translate(-50%,-20px) scale(0.5)}30%{opacity:1;transform:translate(-50%,-40px) scale(1.2)}80%{opacity:1;transform:translate(-50%,-60px) scale(1)}100%{opacity:0;transform:translate(-50%,-80px) scale(0.8)}}
+#lifeGainMsg{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);font-size:32px;font-family:'Bangers',cursive;letter-spacing:3px;color:#ff4444;text-shadow:0 0 20px #ff0000;z-index:25;pointer-events:none;opacity:0;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+<canvas id="game"></canvas>
+<div id="gameTouch"></div>
+<div id="touch-zone"></div>
+<div id="joystick-base"></div>
+<div id="joystick-stick"></div>
+<button id="modeBtn" onclick="toggleMode()">🕹️ JOYSTICK</button>
+<div id="ui">
+  <div class="label" id="labScore">SCORE</div><div class="val" id="scoreEl">0</div>
+  <div class="label" id="labLevel" style="margin-top:3px">LEVEL</div><div class="val" id="levelEl">1</div>
+</div>
+<div id="lifeGainMsg"></div>
+<div id="livesBar"></div>
+<div id="weaponInfo"></div>
+<div id="msg"></div>
+<div id="levelup"></div>
+<div id="lvlProgress">
+  <div class="bar-bg"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+  <div class="bar-label" id="barLabel">0 / 30 eggs → Level 2</div>
+</div>
+
+<div id="panel"></div>
+
+<script>
+const SUPABASE       = 'https://mubqtnqulpyehkgubhnh.supabase.co/functions/v1';
+const WALLET_MINIAPP = 'https://t.me/FrancisLeCoqBot/wallet'; // Mini App Telegram
+
+// ══ LANGUE FR / EN ════════════════════════════════════════════
+const TXT={
+  en:{
+    sub:'Collect golden eggs &amp; dodge enemies!',rule1:'30 eggs = +1 level &bull; 10 levels + 💀 Sudden Death',rule2:'Weapons from level 4 &bull; Level 11 = Sudden Death!',
+    loading:'⏳ Loading...',play:'▶ PLAY',scores:'🏆 High Scores',rules:'💎 $FRANC RULES',
+    no1:'Without $FRANC:',no2:'1 life only',yes1:'Hold $FRANC:',yes2:'10 lives',yes3:'+ triple shot',
+    connected:'WALLET CONNECTED ✅',noFranc:'NO $FRANC FOUND',buy:'Buy $FRANC to unlock bonuses',tap:'TAP TO UNLOCK 10 LIVES',notLinked:'Wallet not connected',
+    stars:'Unlocked via ⭐',found:(s,n)=>`$FRANC detected ${s} — ${n} lives unlocked!`,
+    score:'SCORE',level:'LEVEL',lvl:'Level',eggs:'eggs',toLevel:'eggs → Level ',sudden:'💀 SUDDEN DEATH!',suddenBar:'💀 SUDDEN DEATH — SCORE: ',
+    fight:'🏆 FIGHT TO THE DEATH!',l7:'💥 CLEARED! CATCH YOUR BREATH!',l8:'🔥 THINGS ARE HEATING UP!',l9:'💥 LAST CHANCE TO BREATHE!',pistolOn:'🔫 PISTOL UNLOCKED!',pistol:'🔫 PISTOL',
+    life:'❤️ +1 LIFE!',none:'No scores yet!',none2:'Play your first game to set a record',best3:'YOUR BEST 3',
+    over:'GAME OVER',record:'🥇 NEW RECORD!',again:'🔄 Play Again',menu:'🏠 Menu',drag:'👆 DRAG',joy:'🕹️ JOYSTICK',dragHint:'DRAG'
+  },
+  fr:{
+    sub:'Ramasse les œufs d\'or et évite les ennemis !',rule1:'30 œufs = +1 niveau &bull; 10 niveaux + 💀 Mort subite',rule2:'Armes dès le niveau 4 &bull; Niveau 11 = Mort subite !',
+    loading:'⏳ Chargement...',play:'▶ JOUER',scores:'🏆 Meilleurs scores',rules:'💎 RÈGLES $FRANC',
+    no1:'Sans $FRANC :',no2:'1 seule vie',yes1:'Avec $FRANC :',yes2:'10 vies',yes3:'+ triple tir',
+    connected:'WALLET CONNECTÉ ✅',noFranc:'AUCUN $FRANC TROUVÉ',buy:'Achète du $FRANC pour débloquer les bonus',tap:'TAPE POUR DÉBLOQUER 10 VIES',notLinked:'Wallet non connecté',
+    stars:'Débloqué avec ⭐',found:(s,n)=>`$FRANC détecté ${s} — ${n} vies débloquées !`,
+    score:'SCORE',level:'NIVEAU',lvl:'Niveau',eggs:'œufs',toLevel:'œufs → Niveau ',sudden:'💀 MORT SUBITE !',suddenBar:'💀 MORT SUBITE — SCORE : ',
+    fight:'🏆 COMBAT À MORT !',l7:'💥 ÉCRAN VIDÉ ! REPRENDS TON SOUFFLE !',l8:'🔥 ÇA CHAUFFE !',l9:'💥 DERNIER RÉPIT !',pistolOn:'🔫 PISTOLET DÉBLOQUÉ !',pistol:'🔫 PISTOLET',
+    life:'❤️ +1 VIE !',none:'Aucun score pour le moment !',none2:'Lance ta première partie pour battre un record',best3:'TES 3 MEILLEURS SCORES',
+    over:'PERDU !',record:'🥇 NOUVEAU RECORD !',again:'🔄 Rejouer',menu:'🏠 Menu',drag:'👆 DOIGT',joy:'🕹️ JOYSTICK',dragHint:'GLISSE'
+  }
+};
+// Choix du joueur, sinon celui fait dans les autres jeux, sinon la langue de Telegram
+let LANG=localStorage.getItem('lcfLang')||localStorage.getItem('flc_lang')||(/^fr/i.test(window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language||'')?'fr':'en');
+if(!TXT[LANG])LANG='en';
+function T(k){return TXT[LANG][k];}
+function setLang(l){
+  LANG=l;try{localStorage.setItem('lcfLang',l);}catch(e){}
+  if(gameState==='menu')renderMenu();
+}
+
+// ══ WALLET ════════════════════════════════════════════════════
+function goToWallet(){
+  walletAt=Date.now();
+  const tg=window.Telegram?.WebApp;
+  // openTelegramLink ouvre dans le WebView Telegram natif
+  if(tg&&tg.openTelegramLink){
+    tg.openTelegramLink(WALLET_MINIAPP);
+  } else if(tg&&tg.openLink){
+    tg.openLink(WALLET_MINIAPP);
+  } else {
+    window.open(WALLET_MINIAPP,'_blank');
+  }
+}
+
+// Texte du sous-titre wallet selon la source de déblocage
+function walletSubText(){
+  if(unlockReason==='stars')return T('stars');
+  const sym = unlockReason==='ton' ? '💎' : '◎'; // 💎 TON · ◎ Solana
+  return T('found')(sym,MAX_LIVES);
+}
+
+// Cadenas : SVG vert OUVERT quand débloqué (rendu fiable), emoji fermé sinon
+function lockHTML(open){
+  if(open){
+    return '<svg width="28" height="32" viewBox="0 0 30 34" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle">'+
+      '<path d="M8 15 V10 a7 7 0 0 1 13.5 -2.6" fill="none" stroke="#a3e635" stroke-width="3.2" stroke-linecap="round"/>'+
+      '<rect x="4" y="15" width="22" height="16" rx="3" fill="#a3e635"/>'+
+      '<circle cx="15" cy="22" r="2.6" fill="#14532d"/>'+
+      '<rect x="13.7" y="22" width="2.6" height="5.5" rx="1.3" fill="#14532d"/>'+
+      '</svg>';
+  }
+  return '🔒';
+}
+
+function updateWalletBadge(){
+  const btn=document.getElementById('walletBtn');
+  const lock=document.getElementById('walletLock');
+  const main=document.getElementById('walletMain');
+  const sub=document.getElementById('walletSub');
+  if(!btn)return;
+  if(hasFranc){
+    btn.className='wallet-btn connected';
+    lock.innerHTML=lockHTML(true);
+    main.textContent=T('connected');
+    sub.textContent=walletSubText();
+  } else if(walletLinked){
+    btn.className='wallet-btn disconnected';
+    lock.innerHTML=lockHTML(false);
+    main.textContent=T('noFranc');
+    sub.textContent=T('buy');
+  } else {
+    btn.className='wallet-btn disconnected';
+    lock.innerHTML=lockHTML(false);
+    main.textContent=T('tap');
+    sub.textContent=T('notLinked');
+  }
+}
+
+let playReady=false; // JOUER ne se rebloque jamais une fois débloqué
+function enablePlayBtn(){
+  playReady=true;
+  const btn=document.getElementById('playBtn');
+  if(!btn)return;
+  btn.disabled=false;
+  btn.style.opacity='1';
+  btn.textContent=T('play');
+}
+
+// ══ CANVAS ════════════════════════════════════════════════════
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+function resize(){
+  const w=document.getElementById('gameWrapper');
+  canvas.width=w?w.offsetWidth:innerWidth;
+  canvas.height=w?w.offsetHeight:innerHeight;
+}
+addEventListener('resize',resize);resize();
+
+const scoreEl=document.getElementById('scoreEl'),levelEl=document.getElementById('levelEl');
+const livesBar=document.getElementById('livesBar'),panel=document.getElementById('panel');
+const msgEl=document.getElementById('msg'),levelupEl=document.getElementById('levelup');
+const weaponEl=document.getElementById('weaponInfo'),barFill=document.getElementById('barFill'),barLabel=document.getElementById('barLabel');
+const gameTouch=document.getElementById('gameTouch'),joystickBase=document.getElementById('joystick-base'),joystickStick=document.getElementById('joystick-stick');
+
+const chickenImg=new Image(),coinImg=new Image();
+chickenImg.src='https://franclecoq.github.io/FrancRun/coq_pilote.png';
+coinImg.src='https://franclecoq.github.io/FrancRun/piece_1f.png';
+
+// Détection mobile améliorée — robuste sur web.telegram.com
+const isMobile=(()=>{
+  const ua=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const narrow=window.innerWidth<700;
+  const touch=navigator.maxTouchPoints>0&&!window.matchMedia('(pointer:fine)').matches;
+  return ua||( narrow&&touch);
+})();
+const SCALE=0.58,MOBILE_SPD=0.35; // Taille identique PC et mobile
+
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+document.addEventListener('click',()=>AC.resume(),{once:true});
+document.addEventListener('touchstart',()=>AC.resume(),{once:true});
+function playSound(type){
+  if(AC.state==='suspended')AC.resume();
+  const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);const t=AC.currentTime;
+  if(type==='shoot'){o.type='square';o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(200,t+0.08);g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.1);o.start(t);o.stop(t+0.1);}
+  else if(type==='coin'){o.type='sine';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+0.15);g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.start(t);o.stop(t+0.2);}
+  else if(type==='hit'){o.type='sawtooth';o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(80,t+0.2);g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.start(t);o.stop(t+0.25);}
+  else if(type==='die'){o.type='sawtooth';o.frequency.setValueAtTime(400,t);o.frequency.exponentialRampToValueAtTime(40,t+0.8);g.gain.setValueAtTime(0.35,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.9);o.start(t);o.stop(t+0.9);}
+  else if(type==='levelup'){[523,659,784,1047].forEach((f,i)=>{const o2=AC.createOscillator(),g2=AC.createGain();o2.connect(g2);g2.connect(AC.destination);o2.type='sine';o2.frequency.value=f;const st=t+i*0.12;g2.gain.setValueAtTime(0,st);g2.gain.linearRampToValueAtTime(0.2,st+0.05);g2.gain.exponentialRampToValueAtTime(0.001,st+0.2);o2.start(st);o2.stop(st+0.2);});return;}
+  else if(type==='kill'){o.type='triangle';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(50,t+0.15);g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.start(t);o.stop(t+0.2);}
+}
+
+// ══ SCORES ════════════════════════════════════════════════════
+function getLocalScores(){try{return JSON.parse(localStorage.getItem('lcfScores')||'[]')}catch(e){return[]}}
+function saveLocalScore(s,lvl){let sc=getLocalScores();sc.push({score:s,level:lvl,date:new Date().toLocaleDateString(LANG==='fr'?'fr-FR':'en')});sc.sort((a,b)=>b.score-a.score);sc=sc.slice(0,3);try{localStorage.setItem('lcfScores',JSON.stringify(sc))}catch(e){}}
+
+let scorePanelOpen=false;
+function toggleScorePanel(){
+  const sp=document.getElementById('scorePanel');if(!sp)return;
+  scorePanelOpen=!scorePanelOpen;
+  sp.style.display=scorePanelOpen?'block':'none';
+  if(scorePanelOpen)renderScorePanel(document.getElementById('scoreSection'));
+}
+function renderScorePanel(sec){
+  if(!sec)return;
+  const sc=getLocalScores();
+  if(!sc.length){
+    sec.innerHTML='<div style="color:#888;font-size:13px;text-align:center;padding:14px">'+T('none')+'<br><span style="font-size:11px;color:#666">'+T('none2')+'</span></div>';
+    return;
+  }
+  const medals=['🥇','🥈','🥉'];
+  let html='<div style="font-family:Bangers,cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:6px;text-align:center">'+T('best3')+'</div>';
+  html+='<ul class="slist">';
+  sc.forEach((s,i)=>{
+    html+=`<li><span style="font-size:18px">${medals[i]}</span> <span style="flex:1;margin-left:8px">${T('lvl')} ${s.level||'?'} — ${s.date}</span><span style="color:#FFD700;font-family:Bangers,cursive;font-size:18px">${s.score} 🥚</span></li>`;
+  });
+  html+='</ul>';
+  sec.innerHTML=html;
+}
+
+let shakeAmt=0,shakeDur=0;
+function triggerShake(a,d){shakeAmt=Math.max(shakeAmt,a);shakeDur=Math.max(shakeDur,d);}
+function applyShake(){if(shakeDur>0){ctx.translate((Math.random()-0.5)*shakeAmt*2,(Math.random()-0.5)*shakeAmt*2);shakeDur--;if(!shakeDur)shakeAmt=0;}}
+
+const EGGS_PER_LEVEL=30,MAX_LEVEL=11,MORT_SUBITE=11;
+function getLevel(sc){return Math.min(MAX_LEVEL,Math.floor(sc/EGGS_PER_LEVEL)+1);}
+function isMortSubite(lvl){return lvl>=MORT_SUBITE;}
+function getWeapon(lvl){return lvl>=4?'pistol':'none';}
+function getShootRate(lvl){if(lvl<4)return 0;if(lvl===4)return 18;if(lvl===5)return 15;if(lvl===6)return 13;if(lvl===7)return 11;if(lvl===8)return 9;if(lvl===9)return 7;return 5;}
+function getLevelEggs(sc){return sc%EGGS_PER_LEVEL;}
+function getLevelProgress(sc){return getLevel(sc)>=MAX_LEVEL?100:(getLevelEggs(sc)/EGGS_PER_LEVEL)*100;}
+function getEnemySpeed(lvl){let s;if(lvl===1)s=0.6;else if(lvl<=6)s=1.0+(lvl-1)*0.22;else if(lvl===7)s=1.0+5*0.22*0.75;else s=1.0+5*0.22*0.75+(lvl-7)*0.18;if(isMortSubite(lvl)){const beyond=Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL);s+=Math.floor(beyond/30)*0.12;}return s*MOBILE_SPD;}
+function getHomingRatio(lvl){if(lvl<=3)return 0;if(lvl===4)return 0.10;if(lvl===5)return 0.20;if(lvl===6)return 0.30;if(lvl===7)return 0.40;if(lvl>=8)return 0.50;return 0.50;}
+function getMortSubiteTier(){return Math.min(20,MORT_SUBITE+Math.floor(Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL)/30));}
+
+// ══ $FRANC — vérifié en arrière-plan, sans bloquer JOUER ══════
+let hasFranc=localStorage.getItem('flc_holder')==='true'; // dernier état connu, revérifié au chargement
+let MAX_LIVES=hasFranc?10:1,walletLinked=false,totalEggsEver=0;
+let unlockReason=hasFranc?(localStorage.getItem('flc_reason')||'solana'):null;  // "solana" | "ton" | "stars" | null
+let francBalance=0;     // solde réel (0 si déblocage via Stars)
+
+let detectFrancRunning=false,lastDetect=0,walletAt=0;
+let detectFrancTimeout=null;
+async function detectFranc(){
+  if(detectFrancRunning||Date.now()-lastDetect<4000)return;
+  detectFrancRunning=true;lastDetect=Date.now();
+  // Timeout de sécurité : reset le flag après 8s max
+  clearTimeout(detectFrancTimeout);
+  detectFrancTimeout=setTimeout(()=>{detectFrancRunning=false;},8000);
+
+  const tg=window.Telegram?.WebApp;
+  if(tg){tg.ready();tg.expand();}
+  totalEggsEver=0; // bonus vies désactivé
+
+  if(tg&&tg.initData){
+    try{
+      const res=await fetch(SUPABASE+'/check-franc',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData,game_id:'francrun'})
+      });
+      if(res.ok){
+        const d=await res.json();
+        walletLinked = !!(d && d.walletLinked);
+
+        // Verdict de déblocage : nouveau backend → d.unlocked,
+        // ancien backend → fallback hasFranc. Les deux marchent.
+        hasFranc = !!(d && (d.unlocked ?? (d.walletLinked && d.hasFranc)));
+
+        // Raison du déblocage : "solana" | "ton" | "stars" | null
+        unlockReason = (d && d.reason) || (hasFranc ? 'solana' : null);
+
+        // Solde réel (0 pour un déblocage via Stars)
+        francBalance = hasFranc ? Number(d.balance || 0) : 0;
+
+        localStorage.setItem('flc_holder',JSON.stringify(hasFranc));
+        localStorage.setItem('flc_reason',unlockReason||'');
+
+        if(gameState==='play'){
+          // $FRANC trouvé juste après le départ : on ajoute les vies manquantes
+          if(hasFranc&&MAX_LIVES===1){MAX_LIVES=10;lives+=9;updateLivesBar(lives);}
+        }else MAX_LIVES = hasFranc ? (d.lives || 10) : 1; // valeur serveur uniquement
+      }
+    }catch(e){
+      console.error('check-franc error:',e);
+    }
+  }
+
+  enablePlayBtn();
+  updateWalletBadge();
+  // Rafraîchit aussi l'écran gameover si on est dessus
+  if(gameState==='gameover')refreshGameOverPanel();
+  detectFrancRunning=false;
+}
+
+// Rafraîchit le panneau game over (boutons wallet + status)
+function refreshGameOverPanel(){
+  const walletBtn=panel.querySelector('.wallet-btn');
+  if(walletBtn){
+    walletBtn.className='wallet-btn '+(hasFranc?'connected':'disconnected');
+    const lock=walletBtn.querySelector('.wlock');
+    const main=walletBtn.querySelector('.wt-main');
+    const sub=walletBtn.querySelector('.wt-sub');
+    if(lock)lock.innerHTML=lockHTML(hasFranc);
+    if(main)main.textContent=hasFranc?T('connected'):T('tap');
+    if(sub)sub.textContent=hasFranc?walletSubText():walletLinked?T('buy'):T('notLinked');
+  }
+}
+
+// Refresh au retour de la page wallet (visibilitychange)
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&(gameState==='menu'||gameState==='gameover')) detectFranc();
+});
+
+// Refresh uniquement sur menu et game over — JAMAIS pendant le jeu.
+// Rapide si le joueur vient d'ouvrir son wallet, sinon toutes les 2 min (inutile s'il a déjà du $FRANC)
+setInterval(()=>{
+  if(hasFranc||document.visibilityState!=='visible'||(gameState!=='menu'&&gameState!=='gameover'))return;
+  if(Date.now()-walletAt<300000||Date.now()-lastDetect>120000)detectFranc();
+}, 15000);
+
+function saveCumulativeEggs(n){
+  // Sauvegarde en ligne désactivée — uniquement local
+}
+
+function updateLivesBar(l){livesBar.innerHTML=`<span style="font-size:22px;filter:drop-shadow(0 0 6px #ff4444)">❤️</span><span style="font-size:20px;font-family:'Bangers',cursive;color:#ff4444;letter-spacing:1px;text-shadow:0 0 8px #ff4444;margin-left:4px">${Math.max(0,l)}</span>`;}
+let lifeGainTimeout=null;
+function showLifeGain(){
+  const el=document.getElementById('lifeGainMsg');if(!el||gameState!=='play')return;
+  el.textContent=T('life');el.style.display='block';el.style.opacity='0';el.style.animation='none';void el.offsetHeight;el.style.animation='lifeGain 1.8s ease-out';
+  clearTimeout(lifeGainTimeout);lifeGainTimeout=setTimeout(()=>{el.style.animation='none';el.style.opacity='0';el.style.display='none';},1900);
+  playSound('coin');
+}
+
+let particles=[],floatingTexts=[];
+function addFloatText(x,y,text,color='#FFD700',size=22){if(floatingTexts.length>20)return;floatingTexts.push({x,y,text,color,size,life:60,maxLife:60,vy:-1.5});}
+function spawnParticles(x,y,color,n=8,big=false){if(particles.length>80)return;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=(Math.random()*4+1)*(big?1.5:1);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:Math.random()*(big?6:4)+2,color,life:big?35:25,maxLife:big?35:25});}}
+
+let eliteCounter=0;
+function getBigEnemyChance(lvl){if(lvl>=11)return 4/5;if(lvl>=10)return 2/5;if(lvl>=7)return 1/5;if(lvl>=5)return 1/10;return 0;}
+function spawnEnemy(lvl){
+  const sp=getEnemySpeed(lvl);let x,y,vx=0,vy=0;const s=Math.random()*4|0;
+  if(s===0){x=-45;y=Math.random()*canvas.height;vx=sp;}else if(s===1){x=canvas.width+45;y=Math.random()*canvas.height;vx=-sp;}else if(s===2){x=Math.random()*canvas.width;y=-45;vy=sp;}else{x=Math.random()*canvas.width;y=canvas.height+45;vy=-sp;}
+  let hp;if(lvl<=3)hp=1;else if(lvl===4)hp=2;else if(lvl===5)hp=2;else if(lvl===6)hp=3;else if(lvl===7)hp=3;else if(lvl<=9)hp=4;else if(lvl===10)hp=5;else hp=6;
+  const bigChance=getBigEnemyChance(lvl);const isBig=bigChance>0&&Math.random()<bigChance;if(isBig){hp+=2;vx*=0.7;vy*=0.7;}
+  const eliteRate=isMortSubite(lvl)?10:20;const isElite=lvl>=9&&(++eliteCounter%eliteRate===0);if(isElite){hp+=3;vx*=1.4;vy*=1.4;}
+  return{x,y,vx,vy,hp,maxHp:hp,t:0,wobble:Math.random()*Math.PI*2,elite:isElite,big:isBig,homing:Math.random()<getHomingRatio(lvl)};
+}
+function spawnCoin(lvl){
+  const sp=(1.2+lvl*0.1)*(isMobile?0.45:1.0);const s=Math.random()*4|0;let x,y,vx=0,vy=0;
+  if(s===0){x=-25;y=Math.random()*canvas.height;vx=sp;}else if(s===1){x=canvas.width+25;y=Math.random()*canvas.height;vx=-sp;}else if(s===2){x=Math.random()*canvas.width;y=-25;vy=sp;}else{x=Math.random()*canvas.width;y=canvas.height+25;vy=-sp;}
+  return{x,y,vx,vy,t:0,bob:Math.random()*Math.PI*2};
+}
+
+const MAX_BULLETS=15;
+let gameState='menu',score=0,lives=1,player=null,lastLifeBonusScore=-1;
+let enemies=[],coins=[],bullets=[],lastLevel=1,shootCooldown=0,frameCount=0;
+let msgTimeout=null,levelupTimeout=null;
+let playerAnim={bobPhase:0,tiltAngle:0,targetTilt:0,squish:1,lastX:0,lastY:0,speed:0,breathe:0};
+
+function showMsg(text,d=1000,cls=''){clearTimeout(msgTimeout);msgEl.textContent=text;msgEl.className=cls?'show '+cls:'show';msgTimeout=setTimeout(()=>{msgEl.className='';},d);}
+function clearEnemiesExplosion(c1,c2){enemies.forEach(e=>{spawnParticles(e.x,e.y,c1,14,true);spawnParticles(e.x,e.y,c2,8,true);triggerShake(6,15);});enemies=[];bullets=[];playSound('levelup');}
+function showLevelUp(lvl){
+  clearTimeout(levelupTimeout);
+  if(isMortSubite(lvl)){levelupEl.textContent=T('sudden');levelupEl.style.color='#ff2222';levelupEl.style.textShadow='0 0 20px #ff0000,0 0 40px #ff0000';clearEnemiesExplosion('#ff4400','#ffaa00');setTimeout(()=>{weaponEl.style.fontSize='13px';weaponEl.textContent=T('fight');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},5000);},600);}
+  else{levelupEl.textContent='⭐ '+T('level')+' '+lvl+(LANG==='fr'?' !':'!');levelupEl.style.color='#FFD700';levelupEl.style.textShadow='0 0 20px #FFD700,0 0 40px #ff8800';
+    if(lvl===7){clearEnemiesExplosion('#a855f7','#FFD700');setTimeout(()=>{weaponEl.textContent=T('l7');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
+    if(lvl===8){clearEnemiesExplosion('#ff6600','#ff4400');setTimeout(()=>{weaponEl.textContent=T('l8');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}if(lvl===9){clearEnemiesExplosion('#ff4400','#ff8800');setTimeout(()=>{weaponEl.textContent=T('l9');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);},400);}
+    
+  }
+  levelupEl.className='show';levelupTimeout=setTimeout(()=>{levelupEl.className='';},2500);playSound('levelup');
+  if(getWeapon(lvl)==='pistol'&&lvl===4){weaponEl.textContent=T('pistolOn');weaponEl.style.opacity=1;setTimeout(()=>{weaponEl.style.opacity=0;},3000);}
+}
+function updateProgressBar(){
+  const lvl=getLevel(score);
+  if(isMortSubite(lvl)){const beyond=Math.max(0,score-(MAX_LEVEL-1)*EGGS_PER_LEVEL);barFill.style.width=((beyond%30)/30)*100+'%';barFill.style.background='linear-gradient(90deg,#ff2222,#ff8800)';barLabel.textContent=T('suddenBar')+score;}
+  else{barFill.style.background='linear-gradient(90deg,#a855f7,#FFD700)';barFill.style.width=getLevelProgress(score)+'%';barLabel.textContent=getLevelEggs(score)+' / '+EGGS_PER_LEVEL+' '+T('toLevel')+(lvl+1);}
+}
+
+const JOY_RADIUS=72,JOY_SPEED_MAX=3.4,DRAG_LERP=0.18;
+let inputMode=localStorage.getItem('lcfInputMode')||'drag';
+const touchZone=document.getElementById('touch-zone'),modeBtnEl=document.getElementById('modeBtn');
+let joyActive=false,joyDX=0,joyDY=0,dragActive=false,dragTouchX=0,dragTouchY=0;
+let fingerRing={active:false,x:0,y:0,alpha:0};
+function getJoyAnchor(){return{x:canvas.width/2,y:canvas.height-95};}
+function showJoyBase(){const a=getJoyAnchor();joystickBase.style.cssText=`display:block;left:${a.x}px;top:${a.y}px`;joystickStick.style.cssText=`display:block;left:${a.x}px;top:${a.y}px`;}
+function resetStickCenter(){const a=getJoyAnchor();joystickStick.style.left=a.x+'px';joystickStick.style.top=a.y+'px';}
+function hideJoy(){joystickBase.style.display='none';joystickStick.style.display='none';joyDX=0;joyDY=0;joyActive=false;}
+function updateStick(tx,ty){const a=getJoyAnchor();const dx=tx-a.x,dy=ty-a.y;const dist=Math.hypot(dx,dy);const capped=Math.min(dist,JOY_RADIUS);const ang=Math.atan2(dy,dx);joystickStick.style.left=(a.x+Math.cos(ang)*capped)+'px';joystickStick.style.top=(a.y+Math.sin(ang)*capped)+'px';const norm=dist>6?capped/JOY_RADIUS:0;joyDX=norm>0?Math.cos(ang)*norm:0;joyDY=norm>0?Math.sin(ang)*norm:0;}
+function applyInputMode(){if(!isMobile)return;modeBtnEl.style.display='block';modeBtnEl.textContent=inputMode==='joystick'?T('drag'):T('joy');}
+function toggleMode(){inputMode=inputMode==='joystick'?'drag':'joystick';try{localStorage.setItem('lcfInputMode',inputMode);}catch(e){}hideJoy();dragActive=false;fingerRing.active=false;applyInputMode();if(inputMode==='joystick'&&gameState==='play')showJoyBase();}
+if(isMobile){
+  touchZone.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];if(inputMode==='joystick'){joyActive=true;joyDX=0;joyDY=0;showJoyBase();updateStick(t.clientX,t.clientY);}else{dragActive=true;dragTouchX=t.clientX;dragTouchY=t.clientY;fingerRing.active=true;fingerRing.x=t.clientX;fingerRing.y=t.clientY;fingerRing.alpha=1;}},{passive:false});
+  touchZone.addEventListener('touchmove',e=>{e.preventDefault();const t=e.changedTouches[0];if(inputMode==='joystick'){if(joyActive)updateStick(t.clientX,t.clientY);}else{dragTouchX=t.clientX;dragTouchY=t.clientY;fingerRing.x=t.clientX;fingerRing.y=t.clientY;}},{passive:false});
+  touchZone.addEventListener('touchend',e=>{e.preventDefault();if(inputMode==='joystick'){joyActive=false;joyDX=0;joyDY=0;resetStickCenter();}else{dragActive=false;fingerRing.active=false;}},{passive:false});
+  touchZone.addEventListener('touchcancel',e=>{if(inputMode==='joystick'){joyActive=false;joyDX=0;joyDY=0;resetStickCenter();}else{dragActive=false;fingerRing.active=false;}},{passive:false});
+}
+let targetX=canvas.width/2,targetY=canvas.height/2;
+// Souris — écoute sur document ET canvas pour compatibilité iframe Telegram
+function handleMouseMove(e){
+  if(gameState!=='play')return;
+  // Calcule la position relative au canvas (fonctionne dans iframe)
+  const wrap=document.getElementById('gameWrapper')||canvas;
+  const rect=wrap.getBoundingClientRect();
+  targetX=e.clientX-rect.left;
+  targetY=e.clientY-rect.top;
+}
+window.addEventListener('mousemove',handleMouseMove);
+document.addEventListener('mousemove',handleMouseMove);
+canvas.style.pointerEvents='auto'; // Active les events sur le canvas
+
+// ── Clavier — flèches + WASD + ZQSD (AZERTY) ──────────────────
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.key]=true;e.preventDefault&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)&&e.preventDefault();});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+
+const KB_SPEED=4.5;
+function applyKeyboard(){
+  if(!player||gameState!=='play')return;
+  let dx=0,dy=0;
+  if(keys['ArrowLeft']||keys['a']||keys['A']||keys['q']||keys['Q'])dx-=KB_SPEED;
+  if(keys['ArrowRight']||keys['d']||keys['D'])dx+=KB_SPEED;
+  if(keys['ArrowUp']||keys['w']||keys['W']||keys['z']||keys['Z'])dy-=KB_SPEED;
+  if(keys['ArrowDown']||keys['s']||keys['S'])dy+=KB_SPEED;
+  if(dx!==0&&dy!==0){dx*=0.707;dy*=0.707;} // Normalise diagonales
+  if(dx!==0||dy!==0){
+    player.x=Math.max(20,Math.min(canvas.width-20,player.x+dx));
+    player.y=Math.max(20,Math.min(canvas.height-40,player.y+dy));
+    targetX=player.x;targetY=player.y; // Sync pour éviter le retour à la souris
+  }
+}
+function setTouchOverlay(on){gameTouch.style.display='none';touchZone.style.display=(on&&isMobile)?'block':'none';modeBtnEl.style.display=(on&&isMobile)?'block':'none';if(!on){hideJoy();dragActive=false;fingerRing.active=false;}if(on&&isMobile){applyInputMode();if(inputMode==='joystick')showJoyBase();}}
+function updatePlayerMovement(){
+  if(!player||gameState!=='play')return;
+  if(isMobile){
+    if(inputMode==='joystick'){if(joyActive&&(Math.abs(joyDX)>0.04||Math.abs(joyDY)>0.04)){const norm=Math.hypot(joyDX,joyDY);const curve=norm*norm*0.4+norm*0.6;const ang=Math.atan2(joyDY,joyDX);const speed=curve*JOY_SPEED_MAX;player.x=Math.max(20,Math.min(canvas.width-20,player.x+Math.cos(ang)*speed));player.y=Math.max(20,Math.min(canvas.height-40,player.y+Math.sin(ang)*speed));}}
+    else{const FINGER_OFFSET_Y=85;if(dragActive){player.x+=(dragTouchX-player.x)*DRAG_LERP;player.y+=((dragTouchY-FINGER_OFFSET_Y)-player.y)*DRAG_LERP;player.x=Math.max(20,Math.min(canvas.width-20,player.x));player.y=Math.max(20,Math.min(canvas.height-40,player.y));}}
+    if(!fingerRing.active&&fingerRing.alpha>0)fingerRing.alpha=Math.max(0,fingerRing.alpha-0.06);
+  }else{
+    applyKeyboard(); // Clavier en priorité
+    player.x+=(targetX-player.x)*0.22;
+    player.y+=(targetY-player.y)*0.22;
+    player.x=Math.max(20,Math.min(canvas.width-20,player.x));
+    player.y=Math.max(20,Math.min(canvas.height-40,player.y));
+  }
+}
+function drawMobileHints(){
+  if(!isMobile)return;ctx.save();
+  if(inputMode==='drag'){
+    if(player&&(fingerRing.active||fingerRing.alpha>0)){const a=fingerRing.active?Math.min(1,fingerRing.alpha):fingerRing.alpha;const pulse=1+0.08*Math.sin(frameCount*0.22);ctx.globalAlpha=a*0.35;ctx.strokeStyle='#a855f7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(player.x,player.y+18,46*pulse*SCALE,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=a*0.18;ctx.fillStyle='#c084fc';ctx.beginPath();ctx.arc(player.x,player.y+18,36*SCALE,0,Math.PI*2);ctx.fill();}
+    if(!dragActive){ctx.globalAlpha=0.15;ctx.strokeStyle='#c084fc';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(canvas.width/2,canvas.height-60,32,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='10px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(T('dragHint'),canvas.width/2,canvas.height-60);}
+  }else{const jcx=canvas.width/2,jcy=canvas.height-95;const aa=joyActive?0.55:0.22;ctx.globalAlpha=aa;ctx.strokeStyle=joyActive?'#c084fc':'#a855f7';ctx.lineWidth=joyActive?3:2.5;ctx.beginPath();ctx.arc(jcx,jcy,72,0,Math.PI*2);ctx.stroke();ctx.fillStyle=joyActive?'rgba(220,170,255,0.8)':'rgba(192,132,252,0.4)';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▲',jcx,jcy-52);ctx.fillText('▼',jcx,jcy+52);ctx.fillText('◀',jcx-52,jcy);ctx.fillText('▶',jcx+52,jcy);ctx.globalAlpha=joyActive?0.6:0.28;ctx.fillStyle='#c084fc';ctx.beginPath();ctx.arc(jcx,jcy,14,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+}
+
+function startGame(){
+  panel.style.borderColor='';panel.style.boxShadow='';panel.classList.add('hidden');
+  setTouchOverlay(true);if(isMobile)applyInputMode();
+  // Recalcule MAX_LIVES proprement à chaque nouvelle partie
+  MAX_LIVES = hasFranc ? 10 : 1; // toujours 10 au départ
+  lives=MAX_LIVES;
+  clearTimeout(lifeGainTimeout);const lgEl=document.getElementById('lifeGainMsg');if(lgEl){lgEl.style.animation='none';lgEl.style.opacity='0';lgEl.style.display='none';}
+  gameState='play';score=0;lastLifeBonusScore=-1;enemies=[];coins=[];bullets=[];particles=[];floatingTexts=[];
+  lastLevel=1;shootCooldown=0;frameCount=0;eliteCounter=0;
+  targetX=canvas.width/2;targetY=canvas.height/2;
+  player={x:canvas.width/2,y:canvas.height/2,r:30,inv:0,angle:0};
+  playerAnim={bobPhase:0,tiltAngle:0,targetTilt:0,squish:1,lastX:canvas.width/2,lastY:canvas.height/2,speed:0,breathe:0};
+  updateLivesBar(lives);updateProgressBar();showMsg('GO!',800);
+}
+
+function drawChickenSprite(x,y,inv,anim){
+  ctx.save();ctx.translate(x,y);ctx.scale(SCALE,SCALE);ctx.translate(0,Math.sin(anim.bobPhase)*3);ctx.rotate(anim.tiltAngle*0.15);
+  const bs=1+Math.sin(anim.breathe)*0.015;ctx.scale(bs*anim.squish,bs*(2-anim.squish));
+  if(inv>0&&Math.floor(inv/4)%2===0)ctx.globalAlpha=0.35;
+  ctx.save();ctx.scale(1,0.25);ctx.translate(0,160);ctx.globalAlpha*=0.25;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(0,0,28,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  if(chickenImg.complete&&chickenImg.naturalWidth>0){if(anim.tiltAngle<-0.1)ctx.scale(-1,1);ctx.drawImage(chickenImg,-38,-49,76,76);}
+  else{
+    const flip=anim.tiltAngle<-0.1?-1:1;ctx.scale(flip,1);
+    ctx.fillStyle='#c87941';ctx.beginPath();ctx.ellipse(0,4,20,16,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#8b4513';ctx.beginPath();ctx.ellipse(-2,6,13,8,-0.3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#c87941';ctx.beginPath();ctx.arc(12,-10,11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#5c3317';ctx.beginPath();ctx.arc(12,-12,11,Math.PI,0);ctx.lineTo(23,-8);ctx.lineTo(1,-8);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#2a1a08';ctx.beginPath();ctx.ellipse(8,-10,5,4,0.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(17,-10,5,4,-0.2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(100,180,255,0.5)';ctx.beginPath();ctx.ellipse(8,-10,4,3,0.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(17,-10,4,3,-0.2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#cc2200';ctx.beginPath();ctx.ellipse(10,-22,4,6,0.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(14,-21,3,5,-0.1,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(18,-20,3,4,-0.3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.moveTo(23,-9);ctx.lineTo(30,-10);ctx.lineTo(23,-7);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#dc2626';ctx.beginPath();ctx.ellipse(22,-6,4,5,0.3,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#f59e0b';ctx.lineWidth=2.5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-4,18);ctx.lineTo(-6,28);ctx.stroke();ctx.beginPath();ctx.moveTo(-6,28);ctx.lineTo(-10,32);ctx.stroke();ctx.beginPath();ctx.moveTo(-6,28);ctx.lineTo(-4,33);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(4,18);ctx.lineTo(6,28);ctx.stroke();ctx.beginPath();ctx.moveTo(6,28);ctx.lineTo(10,32);ctx.stroke();ctx.beginPath();ctx.moveTo(6,28);ctx.lineTo(7,33);ctx.stroke();
+  }
+  ctx.restore();
+}
+// ── Sprites ennemis pré-rendus avec halo (1x au démarrage) ──
+const _enemySprites={};
+function buildEnemySprite(type){
+  // type: 'normal', 'normal_hurt', 'big', 'big_hurt', 'elite', 'elite_hurt', 'homing', 'homing_hurt'
+  const elite=type.startsWith('elite');
+  const big=type.startsWith('big');
+  const homing=type.startsWith('homing');
+  const hurt=type.endsWith('_hurt');
+  const sc=elite?1.35:big?1.7:1.0;
+  const SZ=80; // canvas size avec marge pour shadowBlur
+  const cv=document.createElement('canvas');
+  cv.width=SZ;cv.height=SZ;
+  const c=cv.getContext('2d');
+  c.translate(SZ/2,SZ/2);
+  c.scale(sc,sc);
+  // shadowBlur intégré
+  if(elite){c.shadowColor='#ff4400';c.shadowBlur=16;}
+  else if(homing){c.shadowColor='#ddaa00';c.shadowBlur=10;}
+  else if(big){c.shadowColor='#aa0000';c.shadowBlur=12;}
+  // Ombre au sol
+  c.save();c.scale(1,0.25);c.translate(0,85);c.globalAlpha=0.2;c.fillStyle='#000';c.beginPath();c.ellipse(0,0,20,8,0,0,Math.PI*2);c.fill();c.restore();
+  // Corps
+  const bodyCol=hurt?(elite?'#cc2200':homing?'#b08800':'#9b1a1a'):(elite?'#aa1800':homing?'#9a7700':'#8b1a1a');
+  c.fillStyle=bodyCol;c.beginPath();c.ellipse(0,0,20,16,0,0,Math.PI*2);c.fill();
+  c.fillStyle=elite?'#5a0000':big?'#3a0505':'#6b0f0f';c.beginPath();c.arc(8,-11,9,0,Math.PI*2);c.fill();
+  c.fillStyle='#1a1a2e';c.beginPath();c.ellipse(8,-18,10,4,0,0,Math.PI*2);c.fill();c.fillRect(2,-18,12,5);
+  c.fillStyle=elite?'#ff6600':big?'#cc0000':'#ff0000';c.beginPath();c.arc(8,-14,2,0,Math.PI*2);c.fill();
+  c.fillStyle=elite?'#ff4400':big?'#ff2200':'#ffdd00';c.beginPath();c.arc(10,-13,4,0,Math.PI*2);c.fill();
+  c.fillStyle='#111';c.beginPath();c.arc(11,-13,2,0,Math.PI*2);c.fill();
+  c.fillStyle='#cc4400';c.beginPath();c.moveTo(17,-11);c.lineTo(23,-11);c.lineTo(17,-8);c.fill();
+  c.strokeStyle=elite?'#ff4400':big?'#cc2200':'#8b4513';c.lineWidth=elite?4:big?3.5:3;
+  c.beginPath();c.moveTo(16,-4);c.lineTo(32,-4);c.stroke();
+  if(elite){c.font='10px serif';c.textAlign='center';c.textBaseline='middle';c.shadowBlur=0;c.fillText('💀',-10,-18);}
+  if(big&&!elite){c.font='10px serif';c.textAlign='center';c.textBaseline='middle';c.shadowBlur=0;c.fillText('💢',-10,-18);}
+  return cv;
+}
+function initEnemySprites(){
+  ['normal','normal_hurt','big','big_hurt','elite','elite_hurt','homing','homing_hurt'].forEach(t=>{
+    _enemySprites[t]=buildEnemySprite(t);
+  });
+}
+
+function drawEnemySprite(e){
+  if(!_enemySprites.normal)initEnemySprites();
+  const x=e.x,y=e.y,hp=e.hp,maxHp=e.maxHp,t=e.t,wobble=e.wobble,elite=e.elite,big=e.big,homing=e.homing;
+  // Cache rotation 1x/4 frames
+  if(t%4===0||e._ang===undefined){
+    const dx=player?player.x-x:0,dy=player?player.y-y:0;
+    e._ang=Math.atan2(dy,dx);
+  }
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(SCALE,SCALE);
+  ctx.rotate(e._ang);
+  ctx.translate(0,Math.sin(t*0.18+wobble)*3);
+  // Choix du sprite
+  const hurt=hp<maxHp;
+  const key=elite?(hurt?'elite_hurt':'elite'):homing?(hurt?'homing_hurt':'homing'):big?(hurt?'big_hurt':'big'):(hurt?'normal_hurt':'normal');
+  const sprite=_enemySprites[key];
+  if(sprite)ctx.drawImage(sprite,-40,-40);
+  // Barre de vie homing
+  if(maxHp>1&&homing){
+    const bw=36,bh=5,bx=-18,by=20;
+    ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(bx,by,bw,bh);
+    ctx.fillStyle=hp/maxHp>0.5?'#22cc44':hp/maxHp>0.25?'#ffaa00':'#ff2222';
+    ctx.fillRect(bx,by,bw*(hp/maxHp),bh);
+  }
+  ctx.restore();
+}
+function drawCoinSprite(x,y,t,bob){ctx.save();ctx.translate(x,y+Math.sin(t*0.06+bob)*5);ctx.scale(SCALE,SCALE);ctx.scale(Math.abs(Math.cos(t*0.07))*0.6+0.4,1);ctx.shadowColor='#FFD700';ctx.shadowBlur=14;if(coinImg.complete&&coinImg.naturalWidth>0){ctx.drawImage(coinImg,-22,-22,44,44);}else{ctx.fillStyle='#FFD700';ctx.beginPath();ctx.ellipse(0,0,16,20,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
+function drawBullet(b){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.angle);const col=b.type==='pistol3'?'#00ff88':b.type==='pistol2'?'#00eeff':'#FFD700';ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=8;ctx.beginPath();ctx.ellipse(0,0,8,3,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+function drawParticle(p){ctx.globalAlpha=p.life/p.maxLife;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r*(p.life/p.maxLife),0,Math.PI*2);ctx.fill();}
+
+function update(){
+  if(gameState!=='play')return;frameCount++;updatePlayerMovement();
+  const lvl=getLevel(score);
+  if(lvl!==lastLevel&&lvl<=MAX_LEVEL){showLevelUp(lvl);lastLevel=lvl;spawnParticles(player.x,player.y,'#FFD700',20,true);spawnParticles(player.x,player.y,'#a855f7',15,true);if(lvl===7||lvl===8||lvl===9||isMortSubite(lvl))player.inv=Math.max(player.inv,180);}
+  updateProgressBar();
+  const effectiveLvl=isMortSubite(lvl)?getMortSubiteTier():lvl;const mBonus=isMobile?20:0;
+  let base;if(effectiveLvl===1)base=70+mBonus;else if(effectiveLvl===2)base=55+mBonus;else if(effectiveLvl===3)base=42+mBonus;else if(effectiveLvl===4)base=32+mBonus;else if(effectiveLvl===5)base=26+mBonus;else if(effectiveLvl===6)base=22+mBonus;else if(effectiveLvl===7)base=20+mBonus;else if(effectiveLvl===8)base=16+mBonus;else if(effectiveLvl===9)base=13+mBonus;else if(effectiveLvl===10)base=10+mBonus;else base=Math.max(6,10-(effectiveLvl-11)*0.8)+mBonus;
+  if(frameCount%Math.floor(base)===0)enemies.push(spawnEnemy(lvl));if(effectiveLvl>=5&&frameCount%Math.floor(base*1.8)===0)enemies.push(spawnEnemy(lvl));if(effectiveLvl>=(isMobile?9:8)&&frameCount%Math.floor(base*2.5)===0)enemies.push(spawnEnemy(lvl));if(isMortSubite(lvl)&&getMortSubiteTier()>=13&&frameCount%Math.floor(base*3.5)===0)enemies.push(spawnEnemy(lvl));if(effectiveLvl>=6&&frameCount%Math.floor(base*0.95)===0){const e=spawnEnemy(lvl);e.homing=false;enemies.push(e);}
+  if(Math.random()<0.012+Math.min(lvl,15)*0.003)coins.push(spawnCoin(lvl));
+  const dxa=player.x-playerAnim.lastX,dya=player.y-playerAnim.lastY;playerAnim.speed=Math.hypot(dxa,dya);playerAnim.lastX=player.x;playerAnim.lastY=player.y;playerAnim.targetTilt=dxa*0.5;playerAnim.tiltAngle+=(playerAnim.targetTilt-playerAnim.tiltAngle)*0.15;playerAnim.bobPhase+=playerAnim.speed>1?0.18:0.04;playerAnim.breathe+=0.04;playerAnim.squish+=(1-playerAnim.squish)*0.2;
+  // Cache homingEnemies — recalcul tous les 3 frames seulement
+  if(frameCount%3===0||!window._homing){
+    window._homing=enemies.filter(e=>e.homing);
+  }
+  const homingEnemies=window._homing||[];
+
+  const weapon=getWeapon(lvl);
+  if(weapon!=='none'){
+    if(shootCooldown>0)shootCooldown--;
+    if(shootCooldown<=0&&homingEnemies.length>0){
+      // Trouve la cible la plus proche sans sort() complet
+      let t1=null,d1=Infinity,t2=null,d2=Infinity,a1=0;
+      for(const e of homingEnemies){
+        const d=Math.hypot(player.x-e.x,player.y-e.y);
+        if(d<d1){d1=d;t1=e;}
+      }
+      if(t1){
+        a1=Math.atan2(t1.y-player.y,t1.x-player.x);
+        const spd=10;
+        if(bullets.length<MAX_BULLETS)bullets.push({x:player.x,y:player.y,vx:Math.cos(a1)*spd,vy:Math.sin(a1)*spd,angle:a1,type:'pistol1',life:60});
+        // 2ème cible : angle différent
+        for(const e of homingEnemies){
+          const a=Math.atan2(e.y-player.y,e.x-player.x);
+          if(Math.abs(a-a1)>0.52){
+            bullets.push({x:player.x,y:player.y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,angle:a,type:'pistol2',life:60});
+            if(hasFranc){
+              for(const e3 of homingEnemies){
+                const a3=Math.atan2(e3.y-player.y,e3.x-player.x);
+                if(Math.abs(a3-a1)>0.52&&Math.abs(a3-a)>0.52){
+                  bullets.push({x:player.x,y:player.y,vx:Math.cos(a3)*spd,vy:Math.sin(a3)*spd,angle:a3,type:'pistol3',life:60});
+                  break;
+                }
+              }
+            }
+            break;
+          }
+        }
+        const baseRate=getShootRate(lvl);
+        const homingRatio=enemies.length>0?homingEnemies.length/enemies.length:0;
+        shootCooldown=Math.max(2,Math.round(baseRate*(1-homingRatio*0.7)));
+        playSound('shoot');playerAnim.squish=0.82;
+        player.angle=a1;
+      }
+    } else if(homingEnemies.length>0){
+      // Orient player vers cible la plus proche (léger)
+      let cl=null,md=Infinity;
+      for(const e of homingEnemies){const d=Math.hypot(player.x-e.x,player.y-e.y);if(d<md){md=d;cl=e;}}
+      if(cl)player.angle=Math.atan2(cl.y-player.y,cl.x-player.x);
+    }
+  }
+  bullets=bullets.filter(b=>{b.x+=b.vx;b.y+=b.vy;b.life--;if(b.life<=0||b.x<-20||b.x>canvas.width+20||b.y<-20||b.y>canvas.height+20)return false;for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];if(Math.hypot(b.x-e.x,b.y-e.y)<(e.big?38:24)*SCALE){e.hp--;spawnParticles(b.x,b.y,'#ff4400',4);if(e.hp<=0){spawnParticles(e.x,e.y,'#8b1a1a',12,true);spawnParticles(e.x,e.y,'#ff4400',8);addFloatText(e.x,e.y-20,'💀',null,28);playSound('kill');enemies.splice(i,1);}return false;}}return true;});
+  const _baseSpd=getEnemySpeed(lvl);enemies.forEach(e=>{e.t++;const edx=player.x-e.x,edy=player.y-e.y,ed=Math.hypot(edx,edy)||1;const spd=(e.elite?1.5:1)*_baseSpd;if(e.homing){e.x+=edx/ed*spd;e.y+=edy/ed*spd;}else{e.x+=e.vx;e.y+=e.vy;}if(Math.hypot(player.x-e.x,player.y-e.y)<(e.big?42:32)*SCALE&&player.inv<=0){lives--;player.inv=300;playSound('hit');triggerShake(10,22);spawnParticles(player.x,player.y,'#ffcc00',12);playerAnim.squish=0.7;updateLivesBar(lives);if(lives<=0){lives=0;updateLivesBar(0);playSound('die');triggerShake(22,70);floatingTexts=[];particles=[];clearTimeout(lifeGainTimeout);const lgEl=document.getElementById('lifeGainMsg');if(lgEl){lgEl.style.animation='none';lgEl.style.opacity='0';lgEl.style.display='none';}saveCumulativeEggs(score);saveLocalScore(score,getLevel(score));gameState='dying';setTouchOverlay(false);showMsg(T('over'),99999,'gameover');setTimeout(()=>{gameState='gameover';showGameOver();},1800);}}});
+  enemies=enemies.filter(e=>e.x>-80&&e.x<canvas.width+80&&e.y>-80&&e.y<canvas.height+80);
+  coins.forEach(c=>{c.x+=c.vx;c.y+=c.vy;c.t++;});
+  coins=coins.filter(c=>{if(Math.hypot(player.x-c.x,player.y-c.y)<30*SCALE){score++;playSound('coin');spawnParticles(c.x,c.y,'#FFD700',10);spawnParticles(c.x,c.y,'#fff',4);addFloatText(c.x,c.y-20,'+1',null,20);playerAnim.squish=1.25;const curLvl=getLevel(score);return false;}return c.x>-50&&c.x<canvas.width+50&&c.y>-50&&c.y<canvas.height+50;});
+  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vx*=0.91;p.vy*=0.91;p.life--;return p.life>0;});
+  floatingTexts=floatingTexts.filter(ft=>{ft.y+=ft.vy;ft.life--;return ft.life>0;});
+  if(player.inv>0)player.inv--;
+}
+
+let bgStarsCanvas=null;
+function initBgStars(){
+  bgStarsCanvas=document.createElement('canvas');
+  bgStarsCanvas.width=canvas.width;bgStarsCanvas.height=canvas.height;
+  const sc=bgStarsCanvas.getContext('2d');
+  for(let i=0;i<80;i++){
+    const sx=((i*137.508)%1)*canvas.width;
+    const sy=((i*89.321+i*0.31)%1)*canvas.height*0.78;
+    const sz=i%7===0?1.6:i%3===0?1.0:0.6;
+    const alpha=i%5===0?0.28:0.20;
+    sc.fillStyle=i%5===0?`rgba(200,150,255,${alpha})`:`rgba(255,255,255,${alpha})`;
+    sc.beginPath();sc.arc(sx,sy,sz,0,Math.PI*2);sc.fill();
+  }
+}
+// Cache des gradients par niveau
+let _bgCache={lvl:-1,grd:null,glow:null,w:0,h:0};
+function getBgGradient(lvl){
+  if(_bgCache.lvl===lvl&&_bgCache.w===canvas.width&&_bgCache.h===canvas.height&&_bgCache.grd)return _bgCache;
+  const grd=ctx.createLinearGradient(0,0,0,canvas.height);
+  if(isMortSubite(lvl)){grd.addColorStop(0,'#150005');grd.addColorStop(1,'#3a0010');}
+  else if(lvl>=9){grd.addColorStop(0,'#0a0018');grd.addColorStop(1,'#200040');}
+  else if(lvl>=6){grd.addColorStop(0,'#0d0520');grd.addColorStop(1,'#1a0840');}
+  else{grd.addColorStop(0,'#0d0520');grd.addColorStop(1,'#150830');}
+  let glow=null;
+  if(lvl>=7){
+    glow=ctx.createRadialGradient(canvas.width/2,canvas.height,50,canvas.width/2,canvas.height,500);
+    glow.addColorStop(0,`rgba(${lvl>=9?255:180},${lvl>=9?0:20},${lvl>=9?0:80},0.18)`);
+    glow.addColorStop(1,'transparent');
+  }
+  _bgCache={lvl,grd,glow,w:canvas.width,h:canvas.height};
+  return _bgCache;
+}
+function drawBg(){
+  const lvl=getLevel(score);
+  const c=getBgGradient(lvl);
+  ctx.fillStyle=c.grd;ctx.fillRect(0,0,canvas.width,canvas.height);
+  if(!bgStarsCanvas||bgStarsCanvas.width!==canvas.width||bgStarsCanvas.height!==canvas.height)initBgStars();
+  ctx.globalAlpha=0.85;ctx.drawImage(bgStarsCanvas,0,0);ctx.globalAlpha=1;
+  if(c.glow){ctx.fillStyle=c.glow;ctx.fillRect(0,canvas.height-500,canvas.width,500);}
+}
+function drawWeaponHUD(lvl){const w=getWeapon(lvl);if(w==='none')return;ctx.save();const cx=canvas.width/2,cy=canvas.height-50;ctx.fillStyle='rgba(13,5,32,0.75)';ctx.beginPath();ctx.roundRect(cx-80,cy-16,160,32,8);ctx.fill();ctx.strokeStyle='rgba(168,85,247,0.7)';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#c084fc';ctx.font='bold 14px Fredoka One,cursive';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(T('pistol'),cx,cy);ctx.restore();}
+function draw(){
+  ctx.save();if(shakeDur>0)applyShake();drawBg();
+  if(gameState==='menu'){ctx.fillStyle='rgba(13,5,32,0.75)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();return;}
+  if(gameState==='play'||gameState==='dying'){
+    coins.forEach(c=>drawCoinSprite(c.x,c.y,c.t,c.bob));ctx.save();enemies.forEach(e=>drawEnemySprite(e));ctx.restore();bullets.forEach(b=>drawBullet(b));ctx.save();particles.forEach(p=>drawParticle(p));ctx.globalAlpha=1;ctx.restore();
+    if(player)drawChickenSprite(player.x,player.y,player.inv,playerAnim);
+    if(player&&player.inv>0){const secsLeft=Math.ceil(player.inv/60);const alpha=Math.min(1,player.inv/60);ctx.save();ctx.globalAlpha=alpha*0.85;ctx.strokeStyle='#00eeff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,36*SCALE,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=alpha;ctx.fillStyle='#00eeff';ctx.font=`bold ${14*SCALE}px Bangers,cursive`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🛡️ '+secsLeft+'s',player.x,player.y-48*SCALE);ctx.restore();}
+    floatingTexts.forEach(ft=>{ctx.save();ctx.globalAlpha=ft.life/ft.maxLife;ctx.fillStyle=ft.color||'#FFD700';ctx.font=`bold ${ft.size}px Bangers,cursive`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ft.text,ft.x,ft.y);ctx.restore();});
+    drawWeaponHUD(getLevel(score));drawMobileHints();
+    if(gameState==='dying'||gameState==='gameover'){const vig=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*0.2,canvas.width/2,canvas.height/2,canvas.height*0.9);vig.addColorStop(0,'rgba(120,0,0,0.0)');vig.addColorStop(0.5,'rgba(180,0,0,0.3)');vig.addColorStop(1,'rgba(80,0,0,0.85)');ctx.save();ctx.fillStyle=vig;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();}
+  }
+  ctx.restore();
+}
+
+function showGameOver(){
+  panel.style.borderColor='rgba(200,0,0,0.6)';panel.style.boxShadow='0 0 80px rgba(180,0,0,0.7)';
+  const sc=getLocalScores();const rankIdx=sc.findIndex(s=>s.score===score);const rank=rankIdx+1;
+  let rankHtml='';if(rank===1)rankHtml='<div style="color:#FFD700;font-size:15px;margin:6px 0">'+T('record')+'</div>';else if(rank>=2&&rank<=3)rankHtml=`<div style="color:#C0C0C0;font-size:13px;margin:6px 0">🏅 Podium #${rank}</div>`;
+  panel.innerHTML=`
+    <h2 style="color:#ff0000;font-size:36px;text-shadow:0 0 20px #ff0000;letter-spacing:3px">💀 ${T('over')}</h2>
+    <p style="font-size:22px;color:#FFD700;margin:8px 0;font-family:'Bangers',cursive;letter-spacing:2px"><b>${score}</b> ${T('eggs')} — ${T('lvl')} <b>${getLevel(score)}</b></p>
+    ${rankHtml}
+    <button class="btn btn-play" onclick="startGame()" style="margin-top:10px">${T('again')}</button>
+    <button class="btn btn-gray" onclick="goMenu()" style="margin-top:6px;font-size:13px">${T('menu')}</button>
+    <button class="wallet-btn ${hasFranc?'connected':'disconnected'}" onclick="goToWallet()" style="margin-top:8px">
+      <span class="wlock">${hasFranc?lockHTML(true):lockHTML(false)}</span>
+      <span class="wtxt">
+        <span class="wt-main">${hasFranc?T('connected'):T('tap')}</span>
+        <span class="wt-sub">${hasFranc?walletSubText():walletLinked?T('buy'):T('notLinked')}</span>
+      </span>
+    </button>
+    <hr style="border:none;border-top:1px solid rgba(168,85,247,0.2);margin:14px 0">
+    <div class="score-section" id="goScoreSection" style="margin-top:6px"></div>`;
+  panel.classList.remove('hidden');
+  renderScorePanel(document.getElementById('goScoreSection'));
+}
+
+function goMenu(){
+  gameState='menu';msgEl.className='';setTouchOverlay(false);
+  panel.style.borderColor='';panel.style.boxShadow='';scorePanelOpen=false;
+  renderMenu();
+  // Relance la détection
+  detectFranc();
+}
+function renderMenu(){
+  document.documentElement.lang=LANG;
+  document.getElementById('labScore').textContent=T('score');
+  document.getElementById('labLevel').textContent=T('level');
+  updateProgressBar();
+  panel.innerHTML=`
+    <h2>🐓 FRANC RUN</h2>
+    <p>${T('sub')}<br>
+    <span style="color:#FFD700;font-size:12px">${T('rule1')}</span><br>
+    <span style="color:#c9aaee;font-size:11px">${T('rule2')}</span></p>
+    <button class="btn btn-play" id="playBtn" onclick="startGame()" style="opacity:0.5" disabled>${T('loading')}</button>
+    <button class="wallet-btn disconnected" id="walletBtn" onclick="goToWallet()">
+      <span class="wlock" id="walletLock"></span>
+      <span class="wtxt"><span class="wt-main" id="walletMain"></span><span class="wt-sub" id="walletSub"></span></span>
+    </button>
+    <hr class="divider">
+    <button class="btn btn-blue" onclick="toggleScorePanel()">${T('scores')}</button>
+    <div id="scorePanel" style="display:${scorePanelOpen?'block':'none'};margin-top:10px"><div class="score-section" id="scoreSection"></div></div>
+    <div class="franc-box">
+      <div style="font-family:'Bangers',cursive;letter-spacing:2px;font-size:13px;color:#c084fc;margin-bottom:8px">${T('rules')}</div>
+      <div style="font-size:12px;color:#c9aaee;line-height:1.7">
+        <div>💔 <span style="color:#ff8888">${T('no1')}</span> <b style="color:#fff">${T('no2')}</b></div>
+        <div>❤️ <span style="color:#a3e635">${T('yes1')}</span> <b style="color:#FFD700">${T('yes2')}</b> <b style="color:#00eeff">${T('yes3')}</b> 🔫</div>
+      </div>
+    </div>
+    <div class="flags"><button class="flag-btn" id="flagFR" onclick="setLang('fr')" aria-label="Français"><svg viewBox="0 0 3 2"><rect width="1" height="2" x="0" fill="#0055A4"/><rect width="1" height="2" x="1" fill="#fff"/><rect width="1" height="2" x="2" fill="#EF4135"/></svg></button><button class="flag-btn" id="flagEN" onclick="setLang('en')" aria-label="English"><svg viewBox="0 0 60 30"><clipPath id="s"><rect width="60" height="30"/></clipPath><g clip-path="url(#s)"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#C8102E" stroke-width="4"/><path d="M30,0 30,30M0,15 60,15" stroke="#fff" stroke-width="10"/><path d="M30,0 30,30M0,15 60,15" stroke="#C8102E" stroke-width="6"/></g></svg></button></div>`;
+  panel.classList.remove('hidden');
+  document.getElementById('flagFR').classList.toggle('on',LANG==='fr');
+  document.getElementById('flagEN').classList.toggle('on',LANG==='en');
+  if(scorePanelOpen)renderScorePanel(document.getElementById('scoreSection'));
+  if(playReady)enablePlayBtn();
+  updateWalletBadge();
+}
+
+// Démarrage : menu affiché tout de suite. JOUER s'active dès que le $FRANC est vérifié,
+// au plus tard après 3 s, et immédiatement si le wallet est déjà connu.
+renderMenu();
+if(hasFranc)enablePlayBtn();else setTimeout(enablePlayBtn,3000);
+detectFranc();
+
+// Le jeu avance toujours à 60 pas par seconde, quel que soit l'écran (60, 90, 120 Hz...)
+const STEP=1000/60;
+let loopTs=0,loopAcc=0;
+function loop(){
+  requestAnimationFrame(loop);
+  const now=performance.now();
+  if(!loopTs){loopTs=now;loopAcc=STEP;}
+  loopAcc=Math.min(loopAcc+now-loopTs,STEP*4);loopTs=now;
+  if(loopAcc<STEP-1)return;
+  while(loopAcc>=STEP-1){loopAcc-=STEP;update();}
+  draw();
+  scoreEl.textContent=score;levelEl.textContent=getLevel(score);
+}
+loop();
+</script>
+</div>
+</body>
+</html>
