@@ -69,6 +69,7 @@ FrancRun/
 ├── oeuf.webp           # Golden egg used in game
 ├── coq_pilote.png      # Original player artwork (source of coq_sprites.webp)
 ├── piece_1f.png        # Original egg artwork (source of oeuf.webp)
+├── ancien-jeu/         # The game with its original graphics, kept as is for nostalgia
 └── README.md
 
 Wallet/ (separate repo)
